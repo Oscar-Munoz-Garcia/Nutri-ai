@@ -40,7 +40,7 @@
         .nx-mes .nx-cell.nx-sel { background: #f5a524; color: #1b1b1b; }
         .nx-dia { padding: 0; border: 0; cursor: pointer; }
         .nx-dia:hover { filter: brightness(1.25); }
-        .nx-mes-nav { width: 2rem; height: 2rem; border-radius: .6rem; border: 1px solid var(--nx-border); color: var(--nx-muted); }
+        .nx-mes-nav { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: .6rem; border: 1px solid var(--nx-border); color: var(--nx-muted); }
         .nx-mes-nav:disabled { opacity: .3; }
         .nx-stat { background: var(--nx-surface-2); border: 1px solid var(--nx-border); border-radius: 1rem; padding: .6rem .75rem; }
         .nx-btn { border-radius: 9999px; padding: .55rem 1rem; font-weight: 600; font-size: .75rem; transition: opacity .2s, transform .1s; }
@@ -70,7 +70,7 @@
 
     // ---------- CALENDARIO DE CONSTANCIA ----------
     // Un mes como un calendario normal: columnas de lunes a domingo (si el 1 es martes, va en la segunda),
-    // con ◀ ▶ para cambiar de mes. Los días sin nada apuntado salen más oscuros que los registrados.
+    // con flechas para cambiar de mes. Los días sin nada apuntado salen más oscuros que los registrados.
     const NOMBRES_MES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
     const CABECERA_SEMANA = ["L", "M", "X", "J", "V", "S", "D"];
     const CABECERA_SEMANA_EN = ["M", "T", "W", "T", "F", "S", "S"];
@@ -117,7 +117,7 @@
                 const d = porFecha[fecha];
                 if (!d) { celdas.push(`<div class="nx-cell nx-futuro" translate="no">${dia}</div>`); continue; }
                 const titulo = `${fechaDDMM(d.fecha)} (${d.plan}): ${d.calorias}/${Math.round(d.meta_calorias)} kcal · ${d.proteinas}/${Math.round(d.meta_proteinas)} g prot` +
-                    (d.libre ? " · 🍽 día libre" : d.nivel === 3 ? " ✓ metas cumplidas" : d.nivel === 0 ? " · sin registros" : "");
+                    (d.libre ? " · día libre" : d.nivel === 3 ? " · metas cumplidas" : d.nivel === 0 ? " · sin registros" : "");
                 const clases = ["nx-cell", "nx-dia"];
                 if (fecha === hoy) clases.push("nx-hoy");
                 else if (diario && fecha === diario) clases.push("nx-sel");
@@ -136,14 +136,14 @@
                     <div class="flex justify-between items-start">
                         <div>
                             <span class="text-[10px] uppercase tracking-widest nx-muted">Calendario de constancia</span>
-                            <h2 class="font-display font-semibold text-lg">🔥 ${data.racha_actual} ${data.racha_actual === 1 ? "día" : "días"} de racha</h2>
+                            <h2 class="font-display font-semibold text-lg"><span style="color: rgb(var(--c-accent-2-text))">${ico("fuego")}</span> <span>${data.racha_actual} ${data.racha_actual === 1 ? "día" : "días"} de racha</span></h2>
                         </div>
                         <span class="text-[10px] nx-muted text-right">${planVisto ? `<strong translate="no">${esc(planVisto)}</strong><br>` : ""}<span>Meta: ${Math.round(metaCal)} kcal ±10%</span><br><span>y ${Math.round(metaProt)} g proteína ±10%</span></span>
                     </div>
                     <div class="flex items-center justify-between">
-                        <button type="button" class="nx-mes-nav" onclick="moverMesConstancia(-1)" title="Mes anterior" aria-label="Mes anterior">◀</button>
+                        <button type="button" class="nx-mes-nav" onclick="moverMesConstancia(-1)" title="Mes anterior" aria-label="Mes anterior">${ico("anterior")}</button>
                         <span class="font-display font-semibold text-sm"><span>${NOMBRES_MES[numMes - 1]}</span> <span translate="no">${anio}</span></span>
-                        <button type="button" class="nx-mes-nav" onclick="moverMesConstancia(1)" title="Mes siguiente" aria-label="Mes siguiente" ${esMesActual ? "disabled" : ""}>▶</button>
+                        <button type="button" class="nx-mes-nav" onclick="moverMesConstancia(1)" title="Mes siguiente" aria-label="Mes siguiente" ${esMesActual ? "disabled" : ""}>${ico("siguiente")}</button>
                     </div>
                     <div class="nx-mes">
                         ${(ingles ? CABECERA_SEMANA_EN : CABECERA_SEMANA).map(d => `<span class="nx-mes-cab" translate="no">${d}</span>`).join("")}
@@ -232,9 +232,9 @@
                     <div>
                         <span class="text-[10px] uppercase tracking-widest nx-muted">Modo cocina</span>
                         <h2 class="font-display font-bold text-2xl">${esc(receta.nombre)}</h2>
-                        <span class="text-xs nx-muted">⏱ ${receta.tiempo_preparacion_min || "?"} min · ${Math.round(receta.calorias_totales)} kcal</span>
+                        <span class="text-xs nx-muted">${ico("temporizador")} ${receta.tiempo_preparacion_min || "?"} min · ${Math.round(receta.calorias_totales)} kcal</span>
                     </div>
-                    <button class="nx-btn nx-btn-ghost" onclick="cerrarModoCocina()">Salir ✕</button>
+                    <button class="nx-btn nx-btn-ghost" onclick="cerrarModoCocina()">Salir ${ico("cerrar")}</button>
                 </div>
 
                 <section class="space-y-2">
@@ -256,7 +256,7 @@
                                 <span class="font-display font-bold" style="color: var(--nx-accent)">${i + 1}</span>
                                 <p class="text-base leading-relaxed flex-1">${esc(p)}</p>
                             </div>
-                            ${min ? `<button class="nx-btn nx-btn-ghost mt-3 text-[11px]" onclick="event.stopPropagation(); iniciarTemporizador(${min * 60}, 'Paso ${i + 1}')">⏱ Temporizador ${min} min</button>` : ""}
+                            ${min ? `<button class="nx-btn nx-btn-ghost mt-3 text-[11px]" onclick="event.stopPropagation(); iniciarTemporizador(${min * 60}, 'Paso ${i + 1}')">${ico("temporizador")} <span>Temporizador ${min} min</span></button>` : ""}
                         </div>`;
                     }).join("") : '<p class="text-xs nx-muted">Esta receta no tiene pasos. Añádelos al crearla para usar el modo cocina.</p>'}
                 </section>
@@ -274,10 +274,10 @@
             ${pasos.length ? `
             <div class="fixed bottom-0 inset-x-0 p-4" style="background: linear-gradient(transparent, var(--nx-surface-2) 35%)">
                 <div class="max-w-2xl mx-auto flex gap-3">
-                    <button class="nx-btn nx-btn-ghost flex-1 !py-3" ${actual === 0 ? "disabled" : ""} onclick="irAPaso(${actual - 1})">← Anterior</button>
+                    <button class="nx-btn nx-btn-ghost flex-1 !py-3" ${actual === 0 ? "disabled" : ""} onclick="irAPaso(${actual - 1})">${ico("flecha-izq")} Anterior</button>
                     ${actual < pasos.length - 1
-                        ? `<button class="nx-btn nx-btn-primary flex-[2] !py-3" onclick="irAPaso(${actual + 1})">Siguiente paso →</button>`
-                        : `<button class="nx-btn nx-btn-primary flex-[2] !py-3" onclick="cerrarModoCocina()">¡Listo! 🍽</button>`}
+                        ? `<button class="nx-btn nx-btn-primary flex-[2] !py-3" onclick="irAPaso(${actual + 1})">Siguiente paso ${ico("flecha-der")}</button>`
+                        : `<button class="nx-btn nx-btn-primary flex-[2] !py-3" onclick="cerrarModoCocina()">¡Listo! ${ico("check")}</button>`}
                 </div>
             </div>` : ""}`;
         actualizarTemporizadores();
@@ -319,7 +319,7 @@
                 <div class="nx-timer${restante === 0 ? " nx-fin" : ""}">
                     <span class="text-sm">${esc(t.etiqueta)}</span>
                     <span class="font-mono text-xl font-bold">${restante === 0 ? "¡Tiempo!" : `${mm}:${ss}`}</span>
-                    <button class="nx-muted px-1" onclick="quitarTemporizador(${t.id})" aria-label="Quitar">✕</button>
+                    <button class="nx-muted px-1" onclick="quitarTemporizador(${t.id})" aria-label="Quitar">${ico("cerrar")}</button>
                 </div>`;
         }).join("") || '<p class="text-xs nx-muted">Sin temporizadores activos.</p>';
     }

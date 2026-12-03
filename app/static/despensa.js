@@ -20,7 +20,7 @@
             pintarDespensa();
         } catch (e) {
             console.error("Error cargando despensa", e);
-            if (cont) cont.innerHTML = '<p class="font-mono text-[11px] text-center text-rose-400 py-3">❌ No se pudo cargar la despensa.</p>';
+            if (cont) cont.innerHTML = `<p class="font-mono text-[11px] text-center text-rose-400 py-3">${ico("error")} <span>No se pudo cargar la despensa.</span></p>`;
         }
     }
 
@@ -72,7 +72,7 @@
             <form class="nx-sheet space-y-4" onsubmit="event.preventDefault(); guardarAlimentoDespensa()">
                 <div class="flex justify-between items-center">
                     <h3 class="font-display font-semibold text-base">${a ? "Editar alimento" : "Nuevo alimento"}</h3>
-                    <button type="button" class="nx-muted text-lg" onclick="cerrarAlimentoDespensa()" aria-label="Cerrar">✕</button>
+                    <button type="button" class="nx-muted text-lg" onclick="cerrarAlimentoDespensa()" aria-label="Cerrar">${ico("cerrar")}</button>
                 </div>
                 <label class="text-[10px] nx-muted space-y-1 block">Nombre del alimento
                     <input id="dp-nombre" required maxlength="120" value="${esc(a ? a.nombre : "")}" class="nx-input font-semibold" translate="no"></label>
@@ -103,7 +103,7 @@
                 </div>
                 <p id="dp-error" class="text-[11px] text-rose-400 hidden"></p>
                 <div class="flex gap-2">
-                    ${a ? `<button type="button" class="nx-btn nx-btn-ghost flex-1" onclick="eliminarAlimentoDespensa()">🗑️ Eliminar</button>` : ""}
+                    ${a ? `<button type="button" class="nx-btn nx-btn-ghost flex-1" onclick="eliminarAlimentoDespensa()">${ico("papelera")} Eliminar</button>` : ""}
                     <button type="submit" class="nx-btn nx-btn-primary flex-[2]">Guardar</button>
                 </div>
             </form>`;
