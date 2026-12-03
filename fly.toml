@@ -1,0 +1,50 @@
+# Configuración de Fly.io para NutriAI Studio.
+# Pensada para gastar lo mínimo (cabe en los 5 $/mes del plan Free):
+# una sola máquina pequeña siempre encendida + un disco de 1 GB para la base de datos.
+# Si el nombre "nutriai-victor" ya está cogido, cambia la línea app por otro nombre libre.
+
+app = "nutriai-victor"
+primary_region = "cdg"            # París, la región de Fly más cercana a España
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # Todo lo que tiene que sobrevivir a un reinicio o a una nueva versión vive en el disco /data
+  DATABASE_URL = "sqlite:////data/nutri_ai.db"
+  JWT_SECRET_FILE = "/data/jwt_secret.key"   # la app la crea sola la primera vez
+  BACKUP_DIR = "/data/backups"
+  BACKUP_RETENTION_DAYS = "7"
+  ENVIRONMENT = "production"
+  AUTH_DEMO_FALLBACK = "0"
+
+[mounts]
+  source = "nutri_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Siempre encendida: el conector de Claude tiene que responder aunque nadie haya abierto la web
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+[[http_service.checks]]
+  grace_period = "20s"
+  interval = "30s"
+  timeout = "5s"
+  method = "GET"
+  path = "/api/v1/auth/config"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+# Memoria de reserva en disco por si algún día se quedan cortos los 256 MB
+swap_size_mb = 512
