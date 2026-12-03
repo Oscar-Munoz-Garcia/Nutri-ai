@@ -318,16 +318,10 @@
                 02 / Recetas
             </button>
             <button onclick="cambiarPestana('sec-despensa')" id="nav-sec-despensa" class="nav-btn flex-1 py-2 text-zinc-400 hover:text-zinc-200 transition whitespace-nowrap px-2">
-                03 / Escáner
-            </button>
-            <button onclick="cambiarPestana('sec-chat')" id="nav-sec-chat" class="nav-btn flex-1 py-2 text-zinc-400 hover:text-zinc-200 transition whitespace-nowrap px-2">
-                04 / Agente
+                03 / Despensa
             </button>
             <button onclick="cambiarPestana('sec-perfil')" id="nav-sec-perfil" class="nav-btn flex-1 py-2 text-zinc-400 hover:text-zinc-200 transition whitespace-nowrap px-2">
-                05 / Planes
-            </button>
-            <button onclick="cambiarPestana('sec-versus')" id="nav-sec-versus" class="nav-btn flex-1 py-2 text-zinc-400 hover:text-zinc-200 transition whitespace-nowrap px-2">
-                06 / Versus
+                04 / Planes
             </button>
         </nav>
 
@@ -340,7 +334,7 @@
                 <div class="space-y-2">
                     <div class="flex items-center gap-2 font-mono">
                         <button type="button" onclick="moverDiaDiario(-1)" title="Día anterior" aria-label="Día anterior" class="shrink-0 w-9 h-9 rounded-lg border border-panelBorder text-zinc-300 hover:border-matcha hover:text-matcha transition">◀</button>
-                        <input type="date" id="diario-fecha" onchange="irADiaDiario(this.value)" title="Elige un día para consultarlo o registrar comidas" class="flex-1 min-w-0 h-9 bg-canvas border border-panelBorder text-zinc-200 px-3 rounded-lg text-xs focus:outline-none focus:border-matcha">
+                        <div class="campo-fecha relative flex items-center cursor-pointer flex-1 min-w-0 h-9 bg-canvas border border-panelBorder text-zinc-200 px-3 rounded-lg text-xs focus:outline-none focus:border-matcha"><span data-fecha-de="diario-fecha" class="pointer-events-none">dd/mm/aaaa</span><input type="date" id="diario-fecha" onchange="irADiaDiario(this.value)" title="Elige un día para consultarlo o registrar comidas" onclick="abrirSelectorFecha(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"></div>
                         <button type="button" id="btnDiaSiguiente" onclick="moverDiaDiario(1)" title="Día siguiente" aria-label="Día siguiente" class="shrink-0 w-9 h-9 rounded-lg border border-panelBorder text-zinc-300 hover:border-matcha hover:text-matcha transition disabled:opacity-30 disabled:pointer-events-none">▶</button>
                         <button type="button" id="btnVolverHoy" onclick="irADiaDiario(null)" class="hidden shrink-0 h-9 px-3 rounded-lg bg-amberAccent text-canvas text-[10px] font-bold uppercase">Hoy</button>
                     </div>
@@ -447,11 +441,11 @@
                 <div class="flex flex-col sm:flex-row gap-2 sm:items-end">
                     <label class="flex-1 space-y-1">
                         <span class="font-mono text-[10px] text-zinc-500 uppercase block">Desde</span>
-                        <input type="date" id="exportDesde" class="w-full bg-canvas border border-panelBorder rounded-xl px-3 py-2 font-mono text-xs text-zinc-200">
+                        <div class="campo-fecha relative flex items-center cursor-pointer w-full bg-canvas border border-panelBorder rounded-xl px-3 py-2 font-mono text-xs text-zinc-200"><span data-fecha-de="exportDesde" class="pointer-events-none">dd/mm/aaaa</span><input type="date" id="exportDesde" onclick="abrirSelectorFecha(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"></div>
                     </label>
                     <label class="flex-1 space-y-1">
                         <span class="font-mono text-[10px] text-zinc-500 uppercase block">Hasta</span>
-                        <input type="date" id="exportHasta" class="w-full bg-canvas border border-panelBorder rounded-xl px-3 py-2 font-mono text-xs text-zinc-200">
+                        <div class="campo-fecha relative flex items-center cursor-pointer w-full bg-canvas border border-panelBorder rounded-xl px-3 py-2 font-mono text-xs text-zinc-200"><span data-fecha-de="exportHasta" class="pointer-events-none">dd/mm/aaaa</span><input type="date" id="exportHasta" onclick="abrirSelectorFecha(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"></div>
                     </label>
                     <button onclick="descargarExcel()" id="btnExportExcel" class="py-2 px-4 bg-matcha hover:bg-lime-400 text-black font-mono font-semibold text-xs rounded-xl transition uppercase">
                         ⬇ Descargar Excel
@@ -546,54 +540,20 @@
             </div>
         </section>
 
-        <!-- PESTAÑA 03: ESCÁNER OCR Y DESPENSA CON BORRADO -->
+        <!-- PESTAÑA 03: DESPENSA (se rellena sola con lo que apuntas; Claude también busca aquí) -->
         <section id="sec-despensa" class="tab-content hidden space-y-6">
             <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-4">
-                <div class="pb-2 border-b border-panelBorder">
-                    <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">VISIÓN MULTIMODAL GROQ</span>
-                    <h2 class="font-display font-semibold text-lg text-zinc-100">Escáner OCR de Tablas</h2>
-                </div>
-
-                <form id="ocrForm" class="space-y-3">
-                    <label class="flex flex-col items-center justify-center p-8 border border-dashed border-matcha/40 hover:border-matcha rounded-xl bg-canvas transition cursor-pointer text-center">
-                        <span class="font-mono text-2xl mb-1 text-matcha">📷</span>
-                        <span class="font-mono text-xs text-zinc-200 uppercase font-semibold">Fotografiar / Capturar</span>
-                        <span class="font-mono text-[10px] text-zinc-500 mt-1">Abre la cámara del móvil en tiempo real</span>
-                        <input type="file" id="ocrInput" accept="image/*" capture="environment" class="hidden" onchange="mostrarNombreArchivo(this)">
-                    </label>
-                    <div id="file-name-preview" class="font-mono text-[11px] text-center text-zinc-400 hidden"></div>
-
-                    <button type="submit" id="ocrBtn" class="w-full py-2.5 bg-matcha hover:bg-lime-400 text-black font-mono font-semibold text-xs rounded transition uppercase">
-                        Procesar con Groq Vision
-                    </button>
-                </form>
-                <div id="ocrStatus" class="font-mono text-[11px] text-center hidden"></div>
-            </div>
-
-            <!-- ESCÁNER 2.0: CÓDIGOS DE BARRAS -->
-            <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-4">
-                <div class="pb-2 border-b border-panelBorder">
-                    <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">OPEN FOOD FACTS</span>
-                    <h2 class="font-display font-semibold text-lg text-zinc-100">Código de Barras</h2>
-                </div>
-                <button type="button" id="btnBarcodeCamara" onclick="toggleEscanerBarcode()" class="w-full py-2.5 bg-matcha hover:opacity-90 text-black font-mono font-semibold text-xs rounded-xl transition uppercase">
-                    📷 Escanear con la cámara
-                </button>
-                <div id="barcode-reader" class="hidden rounded-xl overflow-hidden bg-canvas"></div>
-                <form id="barcodeForm" class="flex gap-2">
-                    <input type="text" id="barcodeInput" inputmode="numeric" placeholder="O escribe el código (EAN-13)" class="flex-1 bg-canvas border border-panelBorder rounded-xl px-3 py-2 font-mono text-xs text-zinc-100 focus:border-matcha outline-none">
-                    <button type="submit" class="px-4 py-2 bg-panel border border-panelBorder hover:border-matcha text-matcha font-mono text-[11px] font-semibold rounded-xl uppercase transition">Buscar</button>
-                </form>
-                <div id="barcodeStatus" class="font-mono text-[11px] text-center hidden"></div>
-                <div id="barcodeResultado" class="hidden"></div>
-            </div>
-
-            <!-- Despensa con Botones de Borrado -->
-            <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-3">
                 <div class="flex justify-between items-center pb-2 border-b border-panelBorder">
-                    <h3 class="font-display font-semibold text-sm text-zinc-200 uppercase tracking-wider">Despensa Virtual</h3>
-                    <button onclick="cargarDespensa()" class="font-mono text-[10px] text-matcha">Refrescar</button>
+                    <div>
+                        <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">TUS ALIMENTOS</span>
+                        <h2 class="font-display font-semibold text-lg text-zinc-100">Despensa</h2>
+                    </div>
+                    <button type="button" onclick="abrirAlimentoDespensa()" class="font-mono text-[10px] bg-matcha hover:bg-lime-400 text-black px-3 py-1.5 rounded font-semibold transition uppercase">
+                        + Alimento
+                    </button>
                 </div>
+                <p class="font-mono text-[10px] text-zinc-500 leading-relaxed">Cada alimento que apuntas en el Diario se guarda aquí con sus macros por 100 g o por unidad (1 huevo, 1 cucharada...). Claude busca aquí primero tus alimentos. Pulsa uno para cambiar su ración o sus valores.</p>
+                <input type="search" id="despensa-buscar" oninput="pintarDespensa()" placeholder="Buscar en tu despensa…" class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded-xl px-3 py-2 font-mono focus:outline-none focus:border-matcha">
                 <div id="despensaList" class="space-y-2">
                     <p class="font-mono text-[11px] text-center text-zinc-500 py-3">Cargando despensa...</p>
                 </div>
@@ -619,154 +579,19 @@
             </div>
         </section>
 
-        <!-- PESTAÑA 04: CHAT AGENTE AI -->
-        <section id="sec-chat" class="tab-content hidden space-y-4">
-            <div class="bg-panel p-5 rounded-2xl border border-panelBorder shadow-2xl flex flex-col h-[520px]">
-                <div class="flex items-center justify-between pb-3 mb-3 border-b border-panelBorder">
-                    <div class="flex items-center gap-2">
-                        <div class="w-2 h-2 bg-matcha rounded-full"></div>
-                        <div>
-                            <h2 class="font-display font-semibold text-sm text-zinc-100">NutriAI Conversational Agent</h2>
-                            <p class="font-mono text-[9px] text-matcha">SYS // TOOL CALLING ACTIVE</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="chatHistory" class="flex-1 overflow-y-auto space-y-3 pr-1 font-sans text-xs">
-                    <div class="bg-canvas border border-panelBorder p-3 rounded-xl text-zinc-300 font-mono text-[11px]">
-                        👋 **NutriAI Agent**: Puedes pedirme calcular raciones exactas o decirme *"He comido 200g de pollo"* para sumarlo en vivo a tu diario.
-                    </div>
-                </div>
-
-                <form id="chatForm" class="mt-3 flex gap-2">
-                    <input type="text" id="chatInput" placeholder="Ej: He comido 200g de pechuga..." required class="flex-1 bg-canvas border border-panelBorder text-zinc-200 font-sans text-xs rounded px-3 py-2.5 focus:outline-none focus:border-matcha">
-                    <button type="submit" id="sendBtn" class="px-4 py-2.5 bg-matcha hover:bg-lime-400 text-black font-mono font-semibold text-xs rounded transition uppercase">
-                        Enviar
-                    </button>
-                </form>
-            </div>
-        </section>
-
-        <!-- PESTAÑA 05: PLANES (objetivos, planes de nutrición, metabolismo y gráficos) -->
+        <!-- PESTAÑA 04: PLANES (cada plan con su método de objetivos, semana tipo, metabolismo y gráficos) -->
         <section id="sec-perfil" class="tab-content hidden space-y-6">
-            
-            <!-- BLOQUE 1: FORMULARIO DE CONFIGURACIÓN -->
-            <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-5">
-                <div class="pb-3 border-b border-panelBorder flex justify-between items-center">
-                    <div>
-                        <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">PLAN PRINCIPAL</span>
-                        <h2 class="font-display font-semibold text-lg text-zinc-100">Objetivos Diarios</h2>
-                    </div>
-                    <span id="badge-modo" class="font-mono text-[9px] bg-matchaDark text-matcha border border-matcha/30 px-2 py-0.5 rounded uppercase font-semibold">
-                        Manual Macros
-                    </span>
-                </div>
-
-                <form id="perfilForm" class="space-y-4 font-mono text-xs">
-                    <!-- Modo de Configuración de Límites -->
-                    <div class="space-y-3">
-                        <span class="text-matcha text-[10px] uppercase font-semibold block tracking-wider">1. Método de Objetivos Diarios</span>
-                        <p class="text-zinc-500 text-[10px]">Estos objetivos son tu plan principal. Puedes crear más planes (entrenamiento, descanso...) justo debajo.</p>
-                        <div>
-                            <select id="prof-modo" onchange="actualizarModoVisibilidad()" class="w-full bg-canvas border border-panelBorder text-matcha font-semibold px-3 py-2.5 rounded focus:outline-none focus:border-matcha uppercase text-[11px]">
-                                <option value="manual_macros">⚙️ Macros Exactos (Personalizado)</option>
-                                <option value="manual_calorias">🔥 Calorías Totales (Reparto automático)</option>
-                                <option value="mifflin_st_jeor">🧮 Calculadora Automática (Mifflin-St Jeor)</option>
-                            </select>
-                        </div>
-
-                        <!-- Campos para Macros Exactos -->
-                        <div id="campo-macros-exactos" class="space-y-2 pt-2">
-                            <div class="flex justify-between items-center gap-2">
-                                <span class="text-zinc-400 text-[10px]">Define los macros de tu plan principal:</span>
-                                <button type="button" id="btn-modo-pct" onclick="alternarModoPorcentaje()" class="font-mono text-[10px] text-matcha border border-matcha/30 hover:border-matcha px-2 py-1 rounded uppercase whitespace-nowrap">Usar %</button>
-                            </div>
-                            <div>
-                                <label class="text-zinc-400 block mb-1 text-[10px]">Calorías (kcal)</label>
-                                <input type="number" step="1" min="0" id="prof-kcal-exactas" onfocus="fotoMacrosExactos()" oninput="editarMacroExacto('kcal')" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                            </div>
-                            <div id="macros-gramos" class="grid grid-cols-3 gap-2">
-                                <div>
-                                    <label class="text-zinc-400 block mb-1 text-[10px]">Proteínas (g)</label>
-                                    <input type="number" step="0.1" min="0" id="prof-prot" oninput="editarMacroExacto('prot')" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                                </div>
-                                <div>
-                                    <label class="text-zinc-400 block mb-1 text-[10px]">Carbs (g)</label>
-                                    <input type="number" step="0.1" min="0" id="prof-carb" oninput="editarMacroExacto('carb')" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                                </div>
-                                <div>
-                                    <label class="text-zinc-400 block mb-1 text-[10px]">Grasas (g)</label>
-                                    <input type="number" step="0.1" min="0" id="prof-gras" oninput="editarMacroExacto('gras')" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                                </div>
-                            </div>
-                            <div id="macros-pct" class="space-y-2 hidden">
-                                <div class="grid grid-cols-3 gap-2">
-                                <div>
-                                    <label class="text-zinc-400 block mb-1 text-[10px]">Proteínas (%)</label>
-                                    <input type="number" step="1" min="0" id="prof-pct-prot" oninput="editarPorcentaje('prot')" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                                </div>
-                                <div>
-                                    <label class="text-zinc-400 block mb-1 text-[10px]">Carbs (%)</label>
-                                    <input type="number" step="1" min="0" id="prof-pct-carb" oninput="editarPorcentaje('carb')" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                                </div>
-                                <div>
-                                    <label class="text-zinc-400 block mb-1 text-[10px]">Grasas (%)</label>
-                                    <input type="number" step="1" min="0" id="prof-pct-gras" oninput="editarPorcentaje('gras')" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                                </div>
-                                </div>
-                                <p id="pct-gramos" class="text-zinc-300 text-[10px]"></p>
-                            </div>
-                            <p id="auto-macro-exacto" class="text-zinc-500 text-[10px]"></p>
-                            <p id="aviso-kcal-exactas" class="text-amber-400 text-[10px] leading-relaxed hidden"></p>
-                        </div>
-
-                        <!-- Campos para Calorías Totales -->
-                        <div id="campo-calorias-totales" class="space-y-2 pt-2 hidden">
-                            <span class="text-zinc-400 text-[10px] block">Introduce las calorías totales diarias. Se repartirán automáticamente:</span>
-                            <div>
-                                <label class="text-zinc-400 block mb-1 text-[10px]">Límite Calorías Totales (kcal)</label>
-                                <input type="number" step="1" id="prof-cal-tot" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                            </div>
-                        </div>
-
-                        <!-- Info Mifflin St Jeor -->
-                        <div id="campo-info-mifflin" class="p-3 bg-canvas border border-panelBorder rounded-xl text-zinc-400 text-[10px] leading-relaxed hidden">
-                            💡 Se calcularán automáticamente tus necesidades metabólicas diarias y gramos óptimos según tu peso, altura, edad y nivel de actividad.
-                        </div>
-
-                        <!-- Comidas al día del plan principal (en cualquier modo, también los automáticos) -->
-                        <div data-editor-comidas id="prof-comidas" class="pt-2"></div>
-                    </div>
-
-                    <!-- Días libres por semana -->
-                    <div class="space-y-2 pt-3 border-t border-panelBorder">
-                        <span class="text-matcha text-[10px] uppercase font-semibold block tracking-wider">2. Días libres</span>
-                        <p class="text-zinc-500 text-[10px] leading-relaxed">Un día libre (por ejemplo, una comida fuera) no cuenta para tus metas ni rompe la racha. Lo marcas desde el Diario.</p>
-                        <div>
-                            <label class="text-zinc-400 block mb-1 text-[10px]">Días libres por semana</label>
-                            <select id="prof-dias-libres" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                                <option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option>
-                                <option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <button type="submit" id="btnGuardarPerfil" class="w-full py-2.5 bg-matcha hover:bg-lime-400 text-black font-semibold text-xs rounded transition uppercase mt-4">
-                        Guardar Objetivos & Actualizar Diario
-                    </button>
-                </form>
-            </div>
 
             <!-- PLANES DE NUTRICIÓN: varios planes y cuál toca cada día de la semana -->
             <div id="bloque-planes" class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-4">
                 <div class="pb-3 border-b border-panelBorder flex justify-between items-center">
                     <div>
                         <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">PLANES DE NUTRICIÓN</span>
-                        <h3 class="font-display font-semibold text-base text-zinc-100">Tus planes</h3>
+                        <h2 class="font-display font-semibold text-lg text-zinc-100">Tus planes</h2>
                     </div>
                     <button type="button" onclick="abrirFormPlan()" class="font-mono text-[10px] text-matcha border border-matcha/30 hover:border-matcha px-2.5 py-1 rounded transition uppercase">+ Nuevo plan</button>
                 </div>
-                <p class="font-mono text-[10px] text-zinc-500 leading-relaxed">Crea tantos planes como quieras, por ejemplo uno para los días de entrenamiento y otro para los de descanso, y elige cuál toca cada día de la semana. Desde el Diario (⚙ Plan) puedes cambiar el de un día concreto.</p>
+                <p class="font-mono text-[10px] text-zinc-500 leading-relaxed">Crea tantos planes como quieras, por ejemplo uno para los días de entrenamiento y otro para los de descanso, y elige cuál toca cada día de la semana. Cada plan tiene su método: macros exactos, calorías totales o la calculadora automática con tu perfil (peso, pasos y objetivo). Desde el Diario (⚙ Plan) puedes cambiar el de un día concreto.</p>
 
                 <div id="planes-lista" class="space-y-2 font-mono text-xs"></div>
 
@@ -777,28 +602,80 @@
                         <label class="text-zinc-400 block mb-1 text-[10px]">Nombre del plan</label>
                         <input type="text" id="plan-nombre" maxlength="40" required placeholder="Ej: Entrenamiento" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
                     </div>
-                    <div class="grid grid-cols-3 gap-2">
-                        <div>
-                            <label class="text-zinc-400 block mb-1 text-[10px]">Proteínas (g)</label>
-                            <input type="number" step="0.1" min="0" id="plan-prot" required oninput="calcularKcalPlan()" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                        </div>
-                        <div>
-                            <label class="text-zinc-400 block mb-1 text-[10px]">Carbs (g)</label>
-                            <input type="number" step="0.1" min="0" id="plan-carb" required oninput="calcularKcalPlan()" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                        </div>
-                        <div>
-                            <label class="text-zinc-400 block mb-1 text-[10px]">Grasas (g)</label>
-                            <input type="number" step="0.1" min="0" id="plan-gras" required oninput="calcularKcalPlan()" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                        </div>
-                    </div>
                     <div>
-                        <label class="text-zinc-400 block mb-1 text-[10px]">Calorías (kcal) · se calculan con los macros, puedes ajustarlas</label>
-                        <input type="number" step="1" min="1" id="plan-cal" required class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                        <label class="text-zinc-400 block mb-1 text-[10px]">Método de objetivos</label>
+                        <select id="plan-modo" onchange="actualizarModoVisibilidad()" class="w-full bg-panel border border-panelBorder text-matcha font-semibold px-3 py-2.5 rounded focus:outline-none focus:border-matcha uppercase text-[11px]">
+                            <option value="manual_macros">⚙️ Macros Exactos (Personalizado)</option>
+                            <option value="manual_calorias">🔥 Calorías Totales (Reparto automático)</option>
+                            <option value="mifflin_st_jeor">🧮 Calculadora Automática (Mifflin-St Jeor)</option>
+                        </select>
                     </div>
+
+                    <!-- Macros exactos: kcal + gramos (o %), el que no has tocado se completa solo -->
+                    <div id="campo-macros-exactos" class="space-y-2">
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-zinc-400 text-[10px]">Define los macros del plan:</span>
+                            <button type="button" id="btn-modo-pct" onclick="alternarModoPorcentaje()" class="font-mono text-[10px] text-matcha border border-matcha/30 hover:border-matcha px-2 py-1 rounded uppercase whitespace-nowrap">Usar %</button>
+                        </div>
+                        <div>
+                            <label class="text-zinc-400 block mb-1 text-[10px]">Calorías (kcal)</label>
+                            <input type="number" step="1" min="0" id="plan-kcal-exactas" onfocus="fotoMacrosExactos()" oninput="editarMacroExacto('kcal')" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                        </div>
+                        <div id="macros-gramos" class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-zinc-400 block mb-1 text-[10px]">Proteínas (g)</label>
+                                <input type="number" step="0.1" min="0" id="plan-prot" oninput="editarMacroExacto('prot')" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                            </div>
+                            <div>
+                                <label class="text-zinc-400 block mb-1 text-[10px]">Carbs (g)</label>
+                                <input type="number" step="0.1" min="0" id="plan-carb" oninput="editarMacroExacto('carb')" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                            </div>
+                            <div>
+                                <label class="text-zinc-400 block mb-1 text-[10px]">Grasas (g)</label>
+                                <input type="number" step="0.1" min="0" id="plan-gras" oninput="editarMacroExacto('gras')" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                            </div>
+                        </div>
+                        <div id="macros-pct" class="space-y-2 hidden">
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="text-zinc-400 block mb-1 text-[10px]">Proteínas (%)</label>
+                                    <input type="number" step="1" min="0" id="plan-pct-prot" oninput="editarPorcentaje('prot')" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                                </div>
+                                <div>
+                                    <label class="text-zinc-400 block mb-1 text-[10px]">Carbs (%)</label>
+                                    <input type="number" step="1" min="0" id="plan-pct-carb" oninput="editarPorcentaje('carb')" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                                </div>
+                                <div>
+                                    <label class="text-zinc-400 block mb-1 text-[10px]">Grasas (%)</label>
+                                    <input type="number" step="1" min="0" id="plan-pct-gras" oninput="editarPorcentaje('gras')" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                                </div>
+                            </div>
+                            <p id="pct-gramos" class="text-zinc-300 text-[10px]"></p>
+                        </div>
+                        <p id="auto-macro-exacto" class="text-zinc-500 text-[10px]"></p>
+                        <p id="aviso-kcal-exactas" class="text-amber-400 text-[10px] leading-relaxed hidden"></p>
+                    </div>
+
+                    <!-- Calorías totales: se reparten 30 % proteína, 40 % carbohidratos, 30 % grasa -->
+                    <div id="campo-calorias-totales" class="space-y-2 hidden">
+                        <span class="text-zinc-400 text-[10px] block">Introduce las calorías totales diarias. Se repartirán automáticamente:</span>
+                        <div>
+                            <label class="text-zinc-400 block mb-1 text-[10px]">Límite Calorías Totales (kcal)</label>
+                            <input type="number" step="1" min="1" id="plan-cal-tot" oninput="pintarRepartoCalorias()" class="w-full bg-panel border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                        </div>
+                        <p id="reparto-calorias" class="text-zinc-300 text-[10px]"></p>
+                    </div>
+
+                    <!-- Calculadora automática: datos del perfil (peso, altura, edad, actividad, pasos y objetivo) -->
+                    <div id="campo-info-mifflin" class="space-y-2 hidden">
+                        <div id="calculo-automatico" class="p-3 bg-panel border border-panelBorder rounded-xl text-zinc-300 text-[10px] leading-relaxed space-y-1"></div>
+                        <p class="text-zinc-500 text-[10px] leading-relaxed">Se recalcula solo cuando cambias tu peso, tus pasos o tu objetivo en el perfil. <button type="button" onclick="cambiarPestana('sec-cuenta')" class="text-matcha underline">Ir a mi perfil</button></p>
+                    </div>
+
                     <div data-editor-comidas id="plan-comidas"></div>
                     <p id="plan-error" class="text-rose-400 text-[10px] hidden"></p>
                     <div class="flex gap-2">
-                        <button type="submit" class="flex-1 py-2 bg-matcha hover:bg-lime-400 text-black font-semibold rounded uppercase">Guardar plan</button>
+                        <button type="submit" id="btnGuardarPlan" class="flex-1 py-2 bg-matcha hover:bg-lime-400 text-black font-semibold rounded uppercase">Guardar plan</button>
                         <button type="button" onclick="cerrarFormPlan()" class="px-4 py-2 border border-panelBorder text-zinc-400 hover:text-zinc-100 rounded uppercase">Cancelar</button>
                     </div>
                 </form>
@@ -807,6 +684,20 @@
                     <span class="text-matcha font-mono text-[10px] uppercase font-semibold block tracking-wider">Semana tipo</span>
                     <div id="planes-semana" class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs"></div>
                     <p id="planes-semana-estado" class="font-mono text-[10px] text-zinc-500 hidden"></p>
+                </div>
+
+                <!-- Días libres por semana -->
+                <div class="space-y-2 pt-3 border-t border-panelBorder font-mono text-xs">
+                    <span class="text-matcha text-[10px] uppercase font-semibold block tracking-wider">Días libres</span>
+                    <p class="text-zinc-500 text-[10px] leading-relaxed">Un día libre (por ejemplo, una comida fuera) no cuenta para tus metas ni rompe la racha. Lo marcas desde el Diario.</p>
+                    <label class="flex items-center gap-2">
+                        <span class="text-zinc-400 text-[10px] flex-1">Días libres por semana</span>
+                        <select id="prof-dias-libres" onchange="guardarDiasLibres(this.value)" class="w-20 bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                            <option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                            <option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option>
+                        </select>
+                    </label>
+                    <p id="dias-libres-estado" class="text-matcha text-[10px] hidden">✅ Guardado</p>
                 </div>
             </div>
 
@@ -819,7 +710,7 @@
 
                 <form id="pesoForm" class="flex gap-2 font-mono text-xs">
                     <input type="number" id="peso-valor" step="0.1" min="20" max="400" placeholder="Peso (kg)" required class="w-24 bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded-xl focus:outline-none focus:border-matcha">
-                    <input type="date" id="peso-fecha" class="flex-1 bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded-xl focus:outline-none focus:border-matcha">
+                    <div class="campo-fecha relative flex items-center cursor-pointer flex-1 bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded-xl focus:outline-none focus:border-matcha"><span data-fecha-de="peso-fecha" class="pointer-events-none">dd/mm/aaaa</span><input type="date" id="peso-fecha" onclick="abrirSelectorFecha(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"></div>
                     <button type="submit" class="px-4 py-2 bg-matcha hover:bg-lime-400 text-black font-semibold rounded-xl uppercase">Pesar</button>
                 </form>
                 <p class="font-mono text-[10px] text-zinc-500">Pésate 2-3 veces por semana, en ayunas. La app cruza tu tendencia de peso con lo que registras en el diario.</p>
@@ -947,7 +838,31 @@
                         </div>
                     </div>
 
-                    <p class="text-zinc-500 text-[10px] leading-relaxed">Si usas la calculadora automática, tus objetivos se recalculan con estos datos.</p>
+                    <!-- OBJETIVOS: meta física, peso objetivo y pasos diarios (los pasos suman al gasto en la calculadora) -->
+                    <div class="space-y-3 pt-3 border-t border-panelBorder">
+                        <span class="text-matcha text-[10px] uppercase font-semibold block tracking-wider">Tus objetivos</span>
+                        <div>
+                            <label class="text-zinc-400 block mb-1 text-[10px]">Objetivo</label>
+                            <select id="prof-objetivo" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                                <option value="perder_grasa">Perder grasa</option>
+                                <option value="mantenimiento">Mantenerme</option>
+                                <option value="ganar_masa">Ganar músculo</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-zinc-400 block mb-1 text-[10px]">Peso objetivo (kg)</label>
+                                <input type="number" step="0.1" min="21" max="399" id="prof-peso-objetivo" placeholder="Ej: 72" oninput="pintarProgresoPeso()" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                            </div>
+                            <div>
+                                <label class="text-zinc-400 block mb-1 text-[10px]">Pasos diarios</label>
+                                <input type="number" step="500" min="0" max="100000" id="prof-pasos" placeholder="Ej: 8000" class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
+                            </div>
+                        </div>
+                        <p id="progreso-peso" class="text-zinc-300 text-[10px] hidden"></p>
+                        <p class="text-zinc-500 text-[10px] leading-relaxed">Los planes con la calculadora automática se recalculan con tu peso, tu actividad, tus pasos y tu objetivo: perder grasa resta 400 kcal y ganar músculo suma 300.</p>
+                    </div>
+
                     <p id="datos-guardados" class="text-matcha text-[10px] hidden">✅ Datos guardados.</p>
                     <button type="submit" id="btnGuardarDatos" class="w-full py-2.5 bg-matcha hover:bg-lime-400 text-black font-semibold text-xs rounded transition uppercase">
                         Guardar datos
@@ -988,50 +903,9 @@
             </div>
         </section>
 
-        <!-- PESTAÑA 06: VERSUS / DUELO AMISTOSO -->
-        <section id="sec-versus" class="tab-content hidden space-y-6">
-            <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-4">
-                <div class="border-b border-panelBorder pb-3 flex justify-between items-center">
-                    <div>
-                        <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">GAMIFICACIÓN PRIVADA</span>
-                        <h2 class="font-display font-semibold text-lg text-zinc-100">Duelo Semanal</h2>
-                    </div>
-                    <span id="versus-semana" class="font-mono text-[9px] text-zinc-400 bg-canvas border border-panelBorder px-2 py-0.5 rounded-lg"></span>
-                </div>
-                <div id="versus-lista" class="space-y-3"></div>
-                <p class="font-mono text-[10px] text-zinc-500 leading-relaxed">
-                    Solo compites con tus amigos. Cada día puntúa de 0 a 100: la mitad por clavar las calorías (100% dentro de ±10% de tu meta, 0% a partir de ±30%) y la otra mitad por llegar a tu proteína. Un día sin registros cuenta 0. De tus amigos solo ves la puntuación, nunca lo que comen.
-                </p>
-            </div>
-
-            <!-- AMIGOS Y SOLICITUDES -->
-            <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-4">
-                <div class="border-b border-panelBorder pb-3">
-                    <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">TU CÍRCULO</span>
-                    <h3 class="font-display font-semibold text-base text-zinc-100">Amigos</h3>
-                </div>
-                <form id="amigoForm" class="flex gap-2 font-mono text-xs">
-                    <input type="text" id="amigo-usuario" placeholder="Usuario o email" required class="flex-1 bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded-xl focus:outline-none focus:border-matcha">
-                    <button type="submit" class="px-4 py-2 bg-matcha hover:bg-lime-400 text-black font-semibold rounded-xl uppercase">Agregar</button>
-                </form>
-                <p id="amigo-mensaje" class="font-mono text-[10px] text-zinc-400 hidden"></p>
-                <div id="amigos-recibidas" class="space-y-1.5 font-mono text-[11px]"></div>
-                <div id="amigos-lista" class="space-y-1.5 font-mono text-[11px]"></div>
-                <div id="amigos-enviadas" class="space-y-1.5 font-mono text-[11px]"></div>
-            </div>
-        </section>
     </main>
 
-    <!-- AVISO AL GUARDAR EL PERFIL: solo cambia el plan principal -->
-    <div id="modalPlanPrincipal" class="fixed inset-0 bg-zinc-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-panel border border-panelBorder p-6 rounded-2xl max-w-sm w-full space-y-4 font-mono text-xs">
-            <h3 class="font-display font-bold text-base text-zinc-100">✅ Perfil actualizado</h3>
-            <p class="text-zinc-300 leading-relaxed">Esto actualiza solo el plan principal, puedes crear más planes en 'Tus Planes'.</p>
-            <button type="button" id="btnOkPlanPrincipal" onclick="cerrarAvisoPlanPrincipal()" class="w-full py-2.5 bg-matcha hover:bg-lime-400 text-black font-semibold rounded uppercase">Ok</button>
-        </div>
-    </div>
-
-    <!-- MODAL DE CONFIGURACIÓN RÁPIDA DE METAS -->
+    <!-- MODAL: PLAN DE CADA DÍA DE LA SEMANA Y DÍAS LIBRES -->
     <div id="modalObjetivos" class="fixed inset-0 bg-zinc-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-panel border border-panelBorder p-6 rounded-2xl max-w-sm w-full space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-panelBorder pb-3">
@@ -1055,36 +929,15 @@
             </div>
 
             <div class="border-t border-panelBorder pt-3">
-                <span class="font-mono text-[10px] text-zinc-400 uppercase tracking-wider"><span id="lbl-plan-modal">Metas del plan de hoy:</span> <strong id="txt-plan-modal" translate="no" class="text-matcha">—</strong></span>
+                <span class="font-mono text-[10px] text-zinc-400 uppercase tracking-wider"><span id="lbl-plan-modal">Plan de hoy:</span> <strong id="txt-plan-modal" translate="no" class="text-matcha">—</strong></span>
+                <p id="txt-metas-modal" class="font-mono text-[10px] text-zinc-500 mt-1"></p>
             </div>
-            <form id="objetivosForm" class="space-y-3 font-mono text-xs">
-                <div>
-                    <label class="text-zinc-400 block mb-1 text-[10px]">Meta Calorías (kcal)</label>
-                    <input type="number" id="obj-cal" value="2200" required class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                </div>
-                <div>
-                    <label class="text-zinc-400 block mb-1 text-[10px]">Meta Proteínas (g)</label>
-                    <input type="number" id="obj-prot" value="160" required class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                </div>
-                <div>
-                    <label class="text-zinc-400 block mb-1 text-[10px]">Meta Carbohidratos (g)</label>
-                    <input type="number" id="obj-carb" value="210" required class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                </div>
-                <div>
-                    <label class="text-zinc-400 block mb-1 text-[10px]">Meta Grasas (g)</label>
-                    <input type="number" id="obj-gras" value="70" required class="w-full bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded focus:outline-none focus:border-matcha">
-                </div>
-                <button type="submit" class="w-full py-2 bg-matcha hover:bg-lime-400 text-black font-semibold rounded uppercase mt-2">
-                    Guardar Metas
-                </button>
-            </form>
         </div>
     </div>
 
     <!-- JAVASCRIPT PRINCIPAL -->
     <script>
         const API_BASE = "/api/v1";
-        let historialMensajes = [];
         let listaPantryCache = [];
         let ingredientesRecetaActual = [];
         let chartInstance = null;
@@ -1367,7 +1220,7 @@
             if (secId === 'sec-inicio') cargarResumenDiario();
             if (secId === 'sec-despensa') { cargarDespensa(); cargarRecetasPlanificables(); }
             if (secId === 'sec-recetas') { cargarRecetas(); popularSelectPantryRecetas(); }
-            if (secId === 'sec-perfil') { cargarPerfil(); cargarPlanes(); cargarGraficasTendencia(); cargarTDEE(); }
+            if (secId === 'sec-perfil') { cerrarFormPlan(); cargarPerfil(); cargarPlanes(); cargarGraficasTendencia(); cargarTDEE(); }
             const enCuenta = secId === 'sec-cuenta';
             document.getElementById("btn-perfil-cabecera").classList.toggle("text-matcha", enCuenta);
             document.getElementById("btn-perfil-cabecera").classList.toggle("border-matcha", enCuenta);
@@ -1377,7 +1230,6 @@
                 pintarUrlConector();
                 cargarPerfil();
             }
-            if (secId === 'sec-versus') { cargarVersus(); cargarAmigos(); }
         }
 
         function toggleModalObjetivos() {
@@ -1406,6 +1258,40 @@
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         }
 
+        // --- FECHAS EN FORMATO dd/mm/yyyy EN TODA LA APP ---
+        // La API usa YYYY-MM-DD; en pantalla siempre se ve dd/mm/yyyy (o dd/mm si se pide corta).
+        function formatoFecha(iso, corta = false) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+            if (!m) return iso || "";
+            return corta ? `${m[3]}/${m[2]}` : `${m[3]}/${m[2]}/${m[1]}`;
+        }
+
+        // Día de la semana + fecha: "Miércoles, 02/12/2026"
+        function fechaConDia(iso, diaCorto = false) {
+            const locale = (window.idiomaActual && idiomaActual() === "en") ? "en-GB" : "es-ES";
+            const dia = new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { weekday: diaCorto ? "short" : "long" });
+            return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${formatoFecha(iso, diaCorto)}`;
+        }
+        window.formatoFecha = formatoFecha;
+        window.fechaConDia = fechaConDia;
+
+        // Los <input type="date"> se ven según el idioma del navegador (mm/dd/yyyy en inglés de EE. UU.):
+        // se tapan con un texto dd/mm/yyyy y el calendario nativo se abre al tocarlos.
+        function refrescarCamposFecha() {
+            document.querySelectorAll("[data-fecha-de]").forEach(span => {
+                const input = document.getElementById(span.dataset.fechaDe);
+                span.textContent = input && input.value ? formatoFecha(input.value) : "dd/mm/aaaa";
+                span.classList.toggle("text-zinc-500", !(input && input.value));
+            });
+        }
+
+        function abrirSelectorFecha(input) {
+            try { input.showPicker(); } catch (e) { /* el navegador lo abre solo */ }
+        }
+        document.addEventListener("input", e => { if (e.target.matches?.('input[type="date"]')) refrescarCamposFecha(); });
+        document.addEventListener("change", e => { if (e.target.matches?.('input[type="date"]')) refrescarCamposFecha(); });
+        document.addEventListener("DOMContentLoaded", refrescarCamposFecha);
+
         function opcionesPlanes(seleccionado) {
             return planesCache.planes.map(p =>
                 `<option value="${p.id}" ${p.id === seleccionado ? "selected" : ""}>${escaparHtml(nombrePlan(p))} · ${Math.round(p.calorias_objetivo)} kcal</option>`
@@ -1433,15 +1319,14 @@
                 const libres = await resLibres.json();
                 document.getElementById("txt-dias-libres-semana").innerText = `Días libres esta semana: ${libres.usados}/${libres.limite}`;
                 const locale = (window.idiomaActual && idiomaActual() === "en") ? "en-GB" : "es-ES";
-                const corto = f => new Date(`${f}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short" });
-                document.getElementById("semana-planes-rango").innerText = `${corto(dias[0].fecha)} – ${corto(dias[6].fecha)}`;
+                document.getElementById("semana-planes-rango").innerText = `${formatoFecha(dias[0].fecha)} – ${formatoFecha(dias[6].fecha)}`;
                 const seleccionado = fechaDiario();
                 lista.innerHTML = dias.map(d => {
-                    const etiqueta = new Date(`${d.fecha}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric" });
+                    const etiqueta = `${new Date(`${d.fecha}T12:00:00`).toLocaleDateString(locale, { weekday: "short" })} ${formatoFecha(d.fecha, true)}`;
                     const esHoy = d.fecha === seleccionado;
                     return `
                     <div class="flex items-center gap-2 p-1.5 rounded-lg ${esHoy ? "bg-canvas border border-matcha/40" : ""}">
-                        <span translate="no" class="w-16 shrink-0 text-[11px] uppercase ${esHoy ? "text-matcha font-semibold" : "text-zinc-400"}">${etiqueta}</span>
+                        <span translate="no" class="w-20 shrink-0 text-[11px] uppercase ${esHoy ? "text-matcha font-semibold" : "text-zinc-400"}">${etiqueta}</span>
                         <select translate="no" onchange="cambiarPlanDia('${d.fecha}', this.value)" class="flex-1 min-w-0 bg-canvas border ${d.cambiado ? "border-amberAccent text-amberAccent" : "border-panelBorder text-zinc-200"} px-2 py-1.5 rounded text-[11px] focus:outline-none focus:border-matcha">
                             ${opcionesPlanes(d.plan_id)}
                         </select>
@@ -1510,12 +1395,16 @@
         function pintarPlanes() {
             const lista = document.getElementById("planes-lista");
             if (!lista) return;
+            // El formulario puede estar dentro de la lista (debajo del plan que se edita): se saca antes de repintarla
+            const form = document.getElementById("planForm");
+            if (form && lista.contains(form)) { form.classList.add("hidden"); lista.after(form); }
             lista.innerHTML = planesCache.planes.map(p => `
-                <div class="flex justify-between items-center gap-2 p-3 bg-canvas border border-panelBorder rounded-xl">
+                <div data-plan-fila="${p.id}" class="flex justify-between items-center gap-2 p-3 bg-canvas border border-panelBorder rounded-xl">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
                             <span translate="no" class="font-semibold text-zinc-100 truncate">${escaparHtml(nombrePlan(p))}</span>
                             ${p.es_principal ? '<span class="text-[9px] bg-matchaDark text-matcha border border-matcha/30 px-1.5 py-0.5 rounded uppercase">Principal</span>' : ""}
+                            <span class="text-[9px] text-zinc-400 border border-panelBorder px-1.5 py-0.5 rounded uppercase whitespace-nowrap">${NOMBRE_MODO[p.modo] || NOMBRE_MODO.manual_macros}</span>
                         </div>
                         <span class="text-[10px] text-zinc-400">${Math.round(p.calorias_objetivo)} kcal · P ${p.proteinas_objetivo}g · C ${p.carbohidratos_objetivo}g · G ${p.grasas_objetivo}g</span>
                         <span class="block text-[10px] text-zinc-500 truncate">🍽 ${p.comidas.length} · ${p.comidas.map(c => `<span>${escaparHtml(c)}</span>`).join(", ")}</span>
@@ -1554,24 +1443,35 @@
             }
         }
 
-        function calcularKcalPlan() {
-            const v = id => parseFloat(document.getElementById(id).value) || 0;
-            const kcal = v("plan-prot") * 4 + v("plan-carb") * 4 + v("plan-gras") * 9;
-            if (kcal > 0) document.getElementById("plan-cal").value = Math.round(kcal);
-        }
+        // --- FORMULARIO DE PLAN: cada plan elige su método (macros exactos, calorías totales o calculadora) ---
+        const NOMBRE_MODO = { manual_macros: "Macros exactos", manual_calorias: "Calorías totales", mifflin_st_jeor: "Automático" };
+        let calculoAutomatico = null;
 
         function abrirFormPlan(planId) {
             const plan = planesCache.planes.find(p => p.id === planId);
             document.getElementById("plan-id").value = plan ? plan.id : "";
             document.getElementById("plan-form-titulo").innerText = plan ? "Editar plan" : "Nuevo plan";
-            document.getElementById("plan-nombre").value = plan ? plan.nombre : "";
-            document.getElementById("plan-prot").value = plan ? plan.proteinas_objetivo : "";
-            document.getElementById("plan-carb").value = plan ? plan.carbohidratos_objetivo : "";
-            document.getElementById("plan-gras").value = plan ? plan.grasas_objetivo : "";
-            document.getElementById("plan-cal").value = plan ? Math.round(plan.calorias_objetivo) : "";
+            document.getElementById("plan-nombre").value = plan ? nombrePlan(plan) : "";
+            document.getElementById("plan-modo").value = plan ? (plan.modo || "manual_macros") : "manual_macros";
+            // Un plan nuevo parte de las metas del principal
+            const base = plan || planesCache.planes.find(p => p.es_principal);
+            document.getElementById("plan-prot").value = base ? base.proteinas_objetivo : "";
+            document.getElementById("plan-carb").value = base ? base.carbohidratos_objetivo : "";
+            document.getElementById("plan-gras").value = base ? base.grasas_objetivo : "";
+            document.getElementById("plan-kcal-exactas").value = base ? Math.round(base.calorias_objetivo) : "";
+            document.getElementById("plan-cal-tot").value = base ? Math.round(base.calorias_objetivo) : "";
+            ordenEdicionExactos = ["kcal", "prot", "carb"];
+            avisoExactos("");
+            if (modoPorcentaje) porcentajesDesdeGramos();
+            pintarAutoExacto();
             pintarEditorComidas("plan-comidas", plan ? plan.comidas : null);
             document.getElementById("plan-error").classList.add("hidden");
-            document.getElementById("planForm").classList.remove("hidden");
+            const form = document.getElementById("planForm");
+            // El formulario se abre justo debajo del plan que se edita (o arriba del todo si es nuevo)
+            const fila = plan && document.querySelector(`[data-plan-fila="${plan.id}"]`);
+            if (fila) fila.after(form); else document.getElementById("planes-lista").before(form);
+            form.classList.remove("hidden");
+            actualizarModoVisibilidad();
             document.getElementById("plan-nombre").focus();
         }
 
@@ -1579,24 +1479,88 @@
             document.getElementById("planForm").classList.add("hidden");
         }
 
+        function actualizarModoVisibilidad() {
+            const modo = document.getElementById("plan-modo").value;
+            document.getElementById("campo-macros-exactos").classList.toggle("hidden", modo !== "manual_macros");
+            document.getElementById("campo-calorias-totales").classList.toggle("hidden", modo !== "manual_calorias");
+            document.getElementById("campo-info-mifflin").classList.toggle("hidden", modo !== "mifflin_st_jeor");
+            if (modo === "manual_calorias") pintarRepartoCalorias();
+            if (modo === "mifflin_st_jeor") cargarCalculoAutomatico();
+        }
+
+        // Calorías totales: 30 % proteína, 40 % carbohidratos y 30 % grasa (como en el servidor)
+        function repartoCalorias(kcal) {
+            return { kcal, prot: redondear1(kcal * 0.30 / 4), carb: redondear1(kcal * 0.40 / 4), gras: redondear1(kcal * 0.30 / 9) };
+        }
+
+        function pintarRepartoCalorias() {
+            const kcal = valorCampo("plan-cal-tot");
+            const r = repartoCalorias(kcal);
+            document.getElementById("reparto-calorias").textContent = kcal > 0 ? `${Math.round(kcal)} kcal · P ${r.prot}g · C ${r.carb}g · G ${r.gras}g` : "";
+        }
+
+        async function cargarCalculoAutomatico() {
+            const cont = document.getElementById("calculo-automatico");
+            try {
+                const res = await fetch(`${API_BASE}/perfil/calculo`);
+                if (!res.ok) throw new Error(res.status);
+                const c = calculoAutomatico = await res.json();
+                const o = c.objetivos;
+                const ajuste = c.ajuste_objetivo > 0 ? `+${c.ajuste_objetivo}` : `${c.ajuste_objetivo}`;
+                const nombreObjetivo = { perder_grasa: "Perder grasa", mantenimiento: "Mantenerme", ganar_masa: "Ganar músculo" }[c.objetivo];
+                cont.innerHTML = `
+                    <div class="flex justify-between"><span>Metabolismo basal</span><strong translate="no">${Math.round(c.tmb)} kcal</strong></div>
+                    <div class="flex justify-between"><span>Actividad</span><strong translate="no">× ${c.factor_actividad} = ${Math.round(c.kcal_actividad)} kcal</strong></div>
+                    <div class="flex justify-between"><span>${c.pasos_diarios ? `Pasos (${c.pasos_diarios.toLocaleString("es-ES")}/día)` : "Pasos (no indicados)"}</span><strong translate="no">+${Math.round(c.kcal_pasos)} kcal</strong></div>
+                    <div class="flex justify-between"><span>Objetivo: <span>${nombreObjetivo}</span></span><strong translate="no">${ajuste} kcal</strong></div>
+                    <div class="flex justify-between border-t border-panelBorder pt-1 text-zinc-100"><span>Meta diaria</span><strong translate="no">${Math.round(o.calorias_objetivo)} kcal · P ${o.proteinas_objetivo}g · C ${o.carbohidratos_objetivo}g · G ${o.grasas_objetivo}g</strong></div>`;
+            } catch (e) {
+                cont.innerHTML = '<span class="text-rose-400">No se pudo calcular. Revisa tus datos en el perfil.</span>';
+            }
+        }
+
+        function metasDelFormulario(modo) {
+            if (modo === "manual_calorias") {
+                const r = repartoCalorias(valorCampo("plan-cal-tot"));
+                return { calorias_objetivo: r.kcal, proteinas_objetivo: r.prot, carbohidratos_objetivo: r.carb, grasas_objetivo: r.gras };
+            }
+            if (modo === "mifflin_st_jeor") {
+                // El servidor lo vuelve a calcular con el perfil; esto solo cumple el formato
+                const o = calculoAutomatico?.objetivos || {};
+                return { calorias_objetivo: o.calorias_objetivo || 2000, proteinas_objetivo: o.proteinas_objetivo || 0,
+                         carbohidratos_objetivo: o.carbohidratos_objetivo || 0, grasas_objetivo: o.grasas_objetivo || 0 };
+            }
+            if (modoPorcentaje) gramosDesdePorcentajes();
+            const v = leerExactos();
+            const kcal = isNaN(v.kcal) || v.kcal <= 0 ? kcalDeMacros(v) : v.kcal;
+            return { calorias_objetivo: Math.round(kcal), proteinas_objetivo: v.prot, carbohidratos_objetivo: v.carb, grasas_objetivo: v.gras };
+        }
+
         document.getElementById("planForm")?.addEventListener("submit", async (e) => {
             e.preventDefault();
             const id = document.getElementById("plan-id").value;
+            const modo = document.getElementById("plan-modo").value;
+            const plan = planesCache.planes.find(p => p.id === parseInt(id));
+            const nombre = document.getElementById("plan-nombre").value.trim();
             const datos = {
-                nombre: document.getElementById("plan-nombre").value.trim(),
-                calorias_objetivo: parseFloat(document.getElementById("plan-cal").value),
-                proteinas_objetivo: parseFloat(document.getElementById("plan-prot").value),
-                carbohidratos_objetivo: parseFloat(document.getElementById("plan-carb").value),
-                grasas_objetivo: parseFloat(document.getElementById("plan-gras").value),
+                // El principal sin renombrar conserva su nombre interno (se traduce al pintarlo)
+                nombre: plan && plan.es_principal && nombre === nombrePlan(plan) ? plan.nombre : nombre,
+                modo,
+                ...metasDelFormulario(modo),
                 comidas: leerComidas("plan-comidas")
             };
+            const error = document.getElementById("plan-error");
+            if ([datos.calorias_objetivo, datos.proteinas_objetivo, datos.carbohidratos_objetivo, datos.grasas_objetivo].some(x => isNaN(x))) {
+                error.innerText = "Completa las calorías y los macros del plan.";
+                error.classList.remove("hidden");
+                return;
+            }
             const res = await fetch(id ? `${API_BASE}/planes/${id}` : `${API_BASE}/planes`, {
                 method: id ? "PUT" : "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(datos)
             });
             if (!res.ok) {
-                const error = document.getElementById("plan-error");
                 error.innerText = "Revisa los datos del plan: hay algún valor fuera de rango.";
                 error.classList.remove("hidden");
                 return;
@@ -1604,9 +1568,19 @@
             cerrarFormPlan();
             await cargarPlanes();
             cargarResumenDiario();
-            // Editar el plan principal cambia también las metas del perfil
-            if (planesCache.planes.find(p => p.id === parseInt(id))?.es_principal) cargarPerfil();
         });
+
+        async function guardarDiasLibres(valor) {
+            const res = await fetch(`${API_BASE}/perfil`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ dias_libres_semana: parseInt(valor) })
+            });
+            const estado = document.getElementById("dias-libres-estado");
+            estado.innerText = res.ok ? "✅ Guardado" : "❌ No se pudo guardar";
+            estado.classList.remove("hidden");
+            setTimeout(() => estado.classList.add("hidden"), 2000);
+        }
 
         async function eliminarPlan(planId) {
             if (!confirm("¿Eliminar este plan? Los días que lo usaban pasarán al plan principal.")) return;
@@ -1670,6 +1644,7 @@
             const input = document.getElementById("diario-fecha");
             input.max = hoy;
             input.value = fecha;
+            refrescarCamposFecha();
             document.getElementById("btnDiaSiguiente").disabled = enHoy;
             document.getElementById("btnVolverHoy").classList.toggle("hidden", enHoy);
             document.getElementById("diario-otro-dia").classList.toggle("hidden", enHoy);
@@ -1679,13 +1654,11 @@
             if (!enHoy) {
                 const ayer = new Date();
                 ayer.setDate(ayer.getDate() - 1);
-                const locale = (window.idiomaActual && idiomaActual() === "en") ? "en-GB" : "es-ES";
-                const larga = new Date(`${fecha}T12:00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
                 const prefijo = fecha === fechaLocal(ayer) ? `${window.t ? t("Ayer") : "Ayer"} · ` : "";
-                document.getElementById("txt-diario-fecha-larga").innerText = prefijo + larga.charAt(0).toUpperCase() + larga.slice(1);
+                document.getElementById("txt-diario-fecha-larga").innerText = prefijo + fechaConDia(fecha);
             }
             document.getElementById("lbl-plan-dia").innerText = enHoy ? "Plan de hoy:" : "Plan de ese día:";
-            document.getElementById("lbl-plan-modal").innerText = enHoy ? "Metas del plan de hoy:" : "Metas del plan de ese día:";
+            document.getElementById("lbl-plan-modal").innerText = enHoy ? "Plan de hoy:" : "Plan de ese día:";
             document.getElementById("txt-dia-libre-hoy").innerText = enHoy
                 ? "🍽 Hoy es día libre: no cuenta para tus metas ni tu racha"
                 : "🍽 Ese día fue libre: no cuenta para tus metas ni tu racha";
@@ -1732,11 +1705,8 @@
                 document.getElementById("bar-gras").style.width = `${pctGras}%`;
 
                 renderizarConsumos(data.registros);
-
-                document.getElementById("obj-cal").value = data.objetivos.calorias_objetivo;
-                document.getElementById("obj-prot").value = data.objetivos.proteinas_objetivo;
-                document.getElementById("obj-carb").value = data.objetivos.carbohidratos_objetivo;
-                document.getElementById("obj-gras").value = data.objetivos.grasas_objetivo;
+                const o = data.objetivos;
+                document.getElementById("txt-metas-modal").innerText = `${Math.round(o.calorias_objetivo)} kcal · P ${o.proteinas_objetivo}g · C ${o.carbohidratos_objetivo}g · G ${o.grasas_objetivo}g`;
 
             } catch (e) {
                 console.error("Error cargando resumen", e);
@@ -1758,7 +1728,7 @@
                 <div class="p-3 bg-canvas border border-panelBorder rounded-xl flex justify-between items-center font-mono text-[11px]">
                     <div>
                         <span class="text-zinc-200 font-semibold block" translate="no">${r.nombre}</span>
-                        <span class="text-zinc-500 text-[9px]">🔥 ${r.calorias} kcal · P: ${r.proteinas}g · C: ${r.carbohidratos}g · G: ${r.grasas}g</span>
+                        <span class="text-zinc-500 text-[9px]">${r.calorias} kcal · P: ${r.proteinas}g · C: ${r.carbohidratos}g · G: ${r.grasas}g</span>
                     </div>
                     <button onclick="eliminarConsumoDiario(${r.id})" class="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition" title="Eliminar registro">
                         🗑️
@@ -1779,54 +1749,6 @@
             }
         }
 
-        // --- DESPENSA & ESCÁNER OCR ---
-        async function cargarDespensa() {
-            try {
-                const res = await fetch(`${API_BASE}/despensa`);
-                const data = await res.json();
-                renderizarDespensa(data);
-            } catch (e) {
-                console.error("Error cargando despensa", e);
-            }
-        }
-
-        function renderizarDespensa(items) {
-            const container = document.getElementById("despensaList");
-            if (!container) return;
-
-            if (!items || items.length === 0) {
-                container.innerHTML = '<p class="font-mono text-[11px] text-center text-zinc-500 py-3">Tu despensa virtual está vacía.</p>';
-                return;
-            }
-
-            container.innerHTML = items.map(item => `
-                <div class="p-3 bg-canvas border border-panelBorder rounded-xl flex justify-between items-center font-mono text-[11px]">
-                    <div>
-                        <span class="text-zinc-200 font-semibold block" translate="no">${item.nombre}</span>
-                        <span class="text-zinc-500 text-[9px]">${item.calorias_100g} kcal/100g · P:${item.proteinas_100g}g C:${item.carbohidratos_100g}g G:${item.grasas_100g}g</span>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <span class="text-matcha font-bold">${item.cantidad_gramos}g</span>
-                        <button onclick="eliminarPantryItem('${item.id}')" class="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition" title="Quitar de despensa">
-                            🗑️
-                        </button>
-                    </div>
-                </div>
-            `).join("");
-        }
-
-        async function eliminarPantryItem(itemId) {
-            if (!confirm("¿Deseas eliminar este ingrediente de tu despensa?")) return;
-            try {
-                const res = await fetch(`${API_BASE}/pantry/${itemId}`, { method: "DELETE" });
-                if (res.ok) {
-                    cargarDespensa();
-                }
-            } catch (e) {
-                console.error("Error al eliminar elemento de despensa:", e);
-            }
-        }
-
         // --- CREADOR DE RECETAS DESDE DESPENSA ---
         async function popularSelectPantryRecetas() {
             try {
@@ -1836,7 +1758,8 @@
                 if (!select) return;
 
                 select.innerHTML = `<option value="">-- Seleccionar de despensa --</option>` + 
-                    listaPantryCache.map(i => `<option value="${i.id}">${i.nombre} (${i.cantidad_gramos}g dispon.)</option>`).join("");
+                    listaPantryCache.filter(i => i.calorias_100g || i.proteinas_100g || i.carbohidratos_100g || i.grasas_100g)
+                        .map(i => `<option value="${i.id}">${escaparHtml(i.nombre)}</option>`).join("");
             } catch (e) {
                 console.error("Error cargando opciones de despensa para receta", e);
             }
@@ -1960,10 +1883,12 @@
         });
 
         // --- PERFIL Y GRÁFICOS AVANZADOS (BARRAS Y DONUT) ---
+        let perfilActual = null;
+
         async function cargarPerfil() {
             try {
                 const res = await fetch(`${API_BASE}/perfil`);
-                const p = await res.json();
+                const p = perfilActual = await res.json();
 
                 document.getElementById("prof-nombre").value = p.nombre;
                 document.getElementById("prof-edad").value = p.edad;
@@ -1971,38 +1896,33 @@
                 document.getElementById("prof-altura").value = p.altura_cm;
                 document.getElementById("prof-genero").value = p.genero;
                 document.getElementById("prof-actividad").value = p.nivel_actividad;
-                document.getElementById("prof-modo").value = p.modo_objetivo;
+                document.getElementById("prof-objetivo").value = p.objetivo;
+                document.getElementById("prof-peso-objetivo").value = p.peso_objetivo_kg ?? "";
+                document.getElementById("prof-pasos").value = p.pasos_diarios ?? "";
                 document.getElementById("prof-dias-libres").value = p.dias_libres_semana;
-                pintarEditorComidas("prof-comidas", p.comidas);
-
-                document.getElementById("prof-prot").value = p.objetivos_diarios.proteinas_objetivo;
-                document.getElementById("prof-carb").value = p.objetivos_diarios.carbohidratos_objetivo;
-                document.getElementById("prof-gras").value = p.objetivos_diarios.grasas_objetivo;
-                document.getElementById("prof-cal-tot").value = p.objetivos_diarios.calorias_objetivo;
-                document.getElementById("prof-kcal-exactas").value = Math.round(p.objetivos_diarios.calorias_objetivo);
-                document.getElementById("aviso-kcal-exactas").classList.add("hidden");
-                ordenEdicionExactos = ["kcal", "prot", "carb"];
-                if (modoPorcentaje) porcentajesDesdeGramos();
-                pintarAutoExacto();
-
-                document.getElementById("badge-modo").innerText = p.modo_objetivo.replace("_", " ").toUpperCase();
-                actualizarModoVisibilidad();
+                pintarProgresoPeso();
             } catch (e) {
                 console.error("Error cargando perfil", e);
             }
         }
 
-        function actualizarModoVisibilidad() {
-            const modo = document.getElementById("prof-modo").value;
-            document.getElementById("campo-macros-exactos").classList.toggle("hidden", modo !== "manual_macros");
-            document.getElementById("campo-calorias-totales").classList.toggle("hidden", modo !== "manual_calorias");
-            document.getElementById("campo-info-mifflin").classList.toggle("hidden", modo !== "mifflin_st_jeor");
+        // "Te faltan 4,5 kg para llegar a 72 kg"
+        function pintarProgresoPeso() {
+            const aviso = document.getElementById("progreso-peso");
+            const actual = parseFloat(document.getElementById("prof-peso").value);
+            const meta = parseFloat(document.getElementById("prof-peso-objetivo").value);
+            if (isNaN(actual) || isNaN(meta)) { aviso.classList.add("hidden"); return; }
+            const dif = Math.round((meta - actual) * 10) / 10;
+            aviso.innerText = dif === 0 ? "🎯 Estás en tu peso objetivo."
+                : dif < 0 ? `🎯 Te faltan ${Math.abs(dif)} kg por perder para llegar a ${meta} kg.`
+                : `🎯 Te faltan ${dif} kg por ganar para llegar a ${meta} kg.`;
+            aviso.classList.remove("hidden");
         }
 
         // --- MACROS EXACTOS ---
         // Se rellena solo el campo que no has tocado en tus 3 últimas ediciones (al principio, las grasas).
         // Cambiar las kcal con los macros puestos los reparte manteniendo su % sobre el total.
-        const CAMPOS_EXACTOS = { kcal: "prof-kcal-exactas", prot: "prof-prot", carb: "prof-carb", gras: "prof-gras" };
+        const CAMPOS_EXACTOS = { kcal: "plan-kcal-exactas", prot: "plan-prot", carb: "plan-carb", gras: "plan-gras" };
         const KCAL_POR_G = { prot: 4, carb: 4, gras: 9 };
         const NOMBRE_MACRO = { kcal: "Calorías", prot: "Proteínas", carb: "Carbos", gras: "Grasas" };
         let ordenEdicionExactos = ["kcal", "prot", "carb"];
@@ -2033,8 +1953,8 @@
                 document.getElementById(CAMPOS_EXACTOS[k]).classList.toggle("ring-1", !modoPorcentaje && k === auto);
                 document.getElementById(CAMPOS_EXACTOS[k]).classList.toggle("ring-matcha", !modoPorcentaje && k === auto);
                 if (k === "kcal") continue;
-                document.getElementById(`prof-pct-${k}`).classList.toggle("ring-1", modoPorcentaje && k === auto);
-                document.getElementById(`prof-pct-${k}`).classList.toggle("ring-matcha", modoPorcentaje && k === auto);
+                document.getElementById(`plan-pct-${k}`).classList.toggle("ring-1", modoPorcentaje && k === auto);
+                document.getElementById(`plan-pct-${k}`).classList.toggle("ring-matcha", modoPorcentaje && k === auto);
             }
             document.getElementById("auto-macro-exacto").textContent = `Se completa solo: ${NOMBRE_MACRO[auto]}`;
         }
@@ -2092,7 +2012,7 @@
             if (!(total > 0)) return;
             const pct = { prot: Math.round(v.prot * 400 / total), carb: Math.round(v.carb * 400 / total) };
             pct.gras = Math.max(0, 100 - pct.prot - pct.carb);
-            for (const k of ["prot", "carb", "gras"]) document.getElementById(`prof-pct-${k}`).value = pct[k];
+            for (const k of ["prot", "carb", "gras"]) document.getElementById(`plan-pct-${k}`).value = pct[k];
             // Los gramos no se tocan hasta que cambies algún % o las kcal
             document.getElementById(CAMPOS_EXACTOS.kcal).value = Math.round(total);
             document.getElementById("pct-gramos").textContent = `${Math.round(total)} kcal · P ${v.prot}g · C ${v.carb}g · G ${v.gras}g`;
@@ -2102,7 +2022,7 @@
             avisoExactos("");
             ordenEdicionPct = ordenEdicionPct.filter(k => k !== campo).concat(campo);
             const auto = campoAutoExacto();
-            const otros = ["prot", "carb", "gras"].filter(k => k !== auto).map(k => valorCampo(`prof-pct-${k}`));
+            const otros = ["prot", "carb", "gras"].filter(k => k !== auto).map(k => valorCampo(`plan-pct-${k}`));
             if (!otros.some(isNaN)) {
                 const resto = 100 - otros[0] - otros[1];
                 document.getElementById(`prof-pct-${auto}`).value = Math.max(0, resto);
@@ -2116,7 +2036,7 @@
             const kcal = valorCampo(CAMPOS_EXACTOS.kcal);
             const g = {};
             for (const k of ["prot", "carb", "gras"]) {
-                const pct = valorCampo(`prof-pct-${k}`);
+                const pct = valorCampo(`plan-pct-${k}`);
                 if (isNaN(kcal) || isNaN(pct)) { document.getElementById("pct-gramos").textContent = ""; return; }
                 g[k] = redondear1(kcal * pct / 100 / KCAL_POR_G[k]);
                 document.getElementById(CAMPOS_EXACTOS[k]).value = g[k];
@@ -2124,14 +2044,11 @@
             document.getElementById("pct-gramos").textContent = `${Math.round(kcal)} kcal · P ${g.prot}g · C ${g.carb}g · G ${g.gras}g`;
         }
 
-        function cerrarAvisoPlanPrincipal() {
-            document.getElementById("modalPlanPrincipal").classList.add("hidden");
-        }
-
-        // El perfil se guarda entero: datos personales (pantalla de perfil) y objetivos (pestaña Planes)
+        // Datos personales y objetivos del perfil (las metas de cada plan se cambian en Planes)
         async function guardarPerfil(btn) {
             btn.disabled = true;
-
+            const pesoObjetivo = parseFloat(document.getElementById("prof-peso-objetivo").value);
+            const pasos = parseInt(document.getElementById("prof-pasos").value, 10);
             const datos = {
                 nombre: document.getElementById("prof-nombre").value,
                 edad: parseInt(document.getElementById("prof-edad").value),
@@ -2139,13 +2056,9 @@
                 altura_cm: parseFloat(document.getElementById("prof-altura").value),
                 genero: document.getElementById("prof-genero").value,
                 nivel_actividad: document.getElementById("prof-actividad").value,
-                modo_objetivo: document.getElementById("prof-modo").value,
-                proteinas_g: parseFloat(document.getElementById("prof-prot").value),
-                carbohidratos_g: parseFloat(document.getElementById("prof-carb").value),
-                grasas_g: parseFloat(document.getElementById("prof-gras").value),
-                calorias_totales: parseFloat(document.getElementById("prof-cal-tot").value),
-                dias_libres_semana: parseInt(document.getElementById("prof-dias-libres").value),
-                comidas: leerComidas("prof-comidas")
+                objetivo: document.getElementById("prof-objetivo").value,
+                peso_objetivo_kg: isNaN(pesoObjetivo) ? null : pesoObjetivo,
+                pasos_diarios: isNaN(pasos) ? null : pasos
             };
 
             const res = await fetch(`${API_BASE}/perfil`, {
@@ -2162,13 +2075,6 @@
             return true;
         }
 
-        document.getElementById("perfilForm")?.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            if (!await guardarPerfil(document.getElementById("btnGuardarPerfil"))) return;
-            document.getElementById("modalPlanPrincipal").classList.remove("hidden");
-            document.getElementById("btnOkPlanPrincipal").focus();
-        });
-
         document.getElementById("datosPersonalesForm")?.addEventListener("submit", async (e) => {
             e.preventDefault();
             document.getElementById("datos-guardados").classList.add("hidden");
@@ -2176,6 +2082,7 @@
                 document.getElementById("datos-guardados").classList.remove("hidden");
             }
         });
+        document.getElementById("prof-peso")?.addEventListener("input", pintarProgresoPeso);
 
         async function cargarGraficasTendencia() {
             const dias = document.getElementById("select-dias-tendencia")?.value || 7;
@@ -2282,7 +2189,7 @@
                 const lista = document.getElementById("lista-pesos");
                 lista.innerHTML = [...data.pesajes].reverse().map(p => `
                     <div class="flex justify-between items-center bg-canvas border border-panelBorder px-3 py-1.5 rounded-xl">
-                        <span class="text-zinc-400">${p.fecha}</span>
+                        <span class="text-zinc-400" translate="no">${formatoFecha(p.fecha)}</span>
                         <span class="text-zinc-200 font-semibold">${p.peso_kg} kg</span>
                         <button onclick="eliminarPeso(${p.id})" class="text-zinc-500 hover:text-rose-400">✕</button>
                     </div>`).join("") || `<p class="text-zinc-500 text-[10px]">Aún no hay pesajes en las últimas 4 semanas.</p>`;
@@ -2301,7 +2208,7 @@
                 }
                 chartPesoInstance = new Chart(ctx, {
                     type: 'line',
-                    data: { labels: data.pesajes.map(p => p.fecha.slice(5)), datasets },
+                    data: { labels: data.pesajes.map(p => formatoFecha(p.fecha, true)), datasets },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
@@ -2334,187 +2241,14 @@
             });
             if (!res.ok) { alert("❌ No se pudo guardar el pesaje."); return; }
             document.getElementById("peso-valor").value = "";
+            document.getElementById("peso-fecha").value = "";
+            refrescarCamposFecha();
             cargarTDEE();
             cargarPerfil();
         });
 
-        // --- VERSUS / DUELO SEMANAL ---
         const escaparHtml = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-        async function cargarVersus() {
-            const lista = document.getElementById("versus-lista");
-            try {
-                const res = await fetch(`${API_BASE}/versus`);
-                const data = await res.json();
-                const fmt = f => f.slice(8, 10) + "/" + f.slice(5, 7);
-                document.getElementById("versus-semana").innerText = `${fmt(data.semana_inicio)} – ${fmt(data.semana_fin)}`;
-
-                lista.innerHTML = data.participantes.map(p => {
-                    const delta = Math.round((p.porcentaje_semana - p.porcentaje_semana_anterior) * 10) / 10;
-                    const deltaTxt = delta === 0 ? "=" : (delta > 0 ? `▲ ${delta}` : `▼ ${Math.abs(delta)}`);
-                    const corona = p.usuario_id === data.lider_id ? "👑 " : "";
-                    const dias = p.dias.map(d => `<span title="${d.fecha}: ${d.puntuacion}%" class="flex-1 h-2 rounded-full ${d.puntuacion >= 90 ? 'bg-matcha' : d.puntuacion >= 50 ? 'bg-amberAccent' : 'bg-zinc-700'}"></span>`).join("");
-                    return `
-                        <div class="p-4 bg-canvas border ${p.es_yo ? 'border-matcha/40' : 'border-panelBorder'} rounded-2xl space-y-2">
-                            <div class="flex justify-between items-baseline">
-                                <span class="font-display font-semibold text-sm text-zinc-100">${corona}${escaparHtml(p.nombre)}${p.es_yo ? ' <span class="font-mono text-[9px] text-matcha">(tú)</span>' : ''}</span>
-                                <span class="font-mono text-2xl font-bold ${p.es_yo ? 'text-matcha' : 'text-zinc-200'}">${p.porcentaje_semana}%</span>
-                            </div>
-                            <div class="h-2 bg-panel rounded-full overflow-hidden">
-                                <div class="h-full bg-matcha rounded-full" style="width:${Math.min(100, p.porcentaje_semana)}%"></div>
-                            </div>
-                            <div class="flex gap-1">${dias}</div>
-                            <div class="flex justify-between font-mono text-[10px] text-zinc-500">
-                                <span>${p.dias_cumplidos}/${p.dias_evaluados} días ≥90%</span>
-                                <span>vs semana pasada (${p.porcentaje_semana_anterior}%): ${deltaTxt}</span>
-                            </div>
-                        </div>`;
-                }).join("") + (data.participantes.length < 2
-                    ? `<p class="font-mono text-[10px] text-zinc-500">Agrega a un amigo abajo para empezar el duelo.</p>` : "");
-            } catch (e) {
-                lista.innerHTML = `<p class="font-mono text-[10px] text-rose-400">❌ No se pudo cargar el duelo.</p>`;
-            }
-        }
-
-        // --- AMIGOS Y SOLICITUDES ---
-        async function cargarAmigos() {
-            try {
-                const res = await fetch(`${API_BASE}/amigos`);
-                const data = await res.json();
-                const fila = (contenido, botones) => `
-                    <div class="flex justify-between items-center bg-canvas border border-panelBorder px-3 py-1.5 rounded-xl">
-                        <span class="text-zinc-200">${contenido}</span>
-                        <span class="flex gap-3">${botones}</span>
-                    </div>`;
-                const titulo = t => `<span class="text-[9px] text-zinc-500 uppercase block mb-1">${t}</span>`;
-
-                document.getElementById("amigos-recibidas").innerHTML = data.recibidas.length ? titulo(`Solicitudes recibidas (${data.recibidas.length})`) +
-                    data.recibidas.map(s => fila(escaparHtml(s.usuario.username),
-                        `<button onclick="responderSolicitud(${s.id}, true)" class="text-matcha hover:underline">Aceptar</button>
-                         <button onclick="responderSolicitud(${s.id}, false)" class="text-zinc-500 hover:text-rose-400">Rechazar</button>`)).join("") : "";
-
-                document.getElementById("amigos-lista").innerHTML = titulo(`Tus amigos (${data.amigos.length})`) + (data.amigos.length
-                    ? data.amigos.map(a => fila(escaparHtml(a.username),
-                        `<button onclick="eliminarAmigo(${a.usuario_id})" class="text-zinc-500 hover:text-rose-400">✕</button>`)).join("")
-                    : `<p class="text-zinc-500 text-[10px]">Todavía no tienes amigos agregados.</p>`);
-
-                document.getElementById("amigos-enviadas").innerHTML = data.enviadas.length ? titulo("Solicitudes enviadas") +
-                    data.enviadas.map(s => fila(`${escaparHtml(s.usuario.username)} <span class="text-zinc-500">· pendiente</span>`,
-                        `<button onclick="responderSolicitud(${s.id}, false)" class="text-zinc-500 hover:text-rose-400">Cancelar</button>`)).join("") : "";
-            } catch (e) {
-                console.error("Error cargando amigos", e);
-            }
-        }
-
-        async function responderSolicitud(id, aceptar) {
-            await fetch(`${API_BASE}/amigos/solicitudes/${id}${aceptar ? "/aceptar" : ""}`, { method: aceptar ? "POST" : "DELETE" });
-            cargarAmigos();
-            cargarVersus();
-        }
-
-        async function eliminarAmigo(id) {
-            if (!confirm("¿Eliminar a esta persona de tus amigos?")) return;
-            await fetch(`${API_BASE}/amigos/${id}`, { method: "DELETE" });
-            cargarAmigos();
-            cargarVersus();
-        }
-
-        document.getElementById("amigoForm")?.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const input = document.getElementById("amigo-usuario");
-            const aviso = document.getElementById("amigo-mensaje");
-            const res = await fetch(`${API_BASE}/amigos/solicitudes`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ usuario: input.value })
-            });
-            const data = await res.json();
-            aviso.innerText = res.ok ? `✅ ${data.message}` : `❌ ${data.detail}`;
-            aviso.classList.remove("hidden");
-            if (res.ok) { input.value = ""; cargarAmigos(); cargarVersus(); }
-        });
-
-        // --- SUBMIT OBJETIVOS Y ESCÁNER OCR ---
-        document.getElementById("objetivosForm")?.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const metas = {
-                calorias_objetivo: parseFloat(document.getElementById("obj-cal").value),
-                proteinas_objetivo: parseFloat(document.getElementById("obj-prot").value),
-                carbohidratos_objetivo: parseFloat(document.getElementById("obj-carb").value),
-                grasas_objetivo: parseFloat(document.getElementById("obj-gras").value)
-            };
-            // Las metas se guardan en el plan que se aplica hoy (entrenamiento, descanso...)
-            if (planHoy) {
-                await fetch(`${API_BASE}/planes/${planHoy.id}`, {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ nombre: planHoy.nombre, ...metas })
-                });
-            } else {
-                await fetch(`${API_BASE}/diario/objetivos`, {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(metas)
-                });
-            }
-            toggleModalObjetivos();
-            cargarResumenDiario();
-        });
-
-        function mostrarNombreArchivo(input) {
-            const preview = document.getElementById("file-name-preview");
-            if (input.files && input.files[0]) {
-                preview.innerText = `📄 ${input.files[0].name}`;
-                preview.classList.remove("hidden");
-            }
-        }
-
-        document.getElementById("ocrForm")?.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const input = document.getElementById("ocrInput");
-            const status = document.getElementById("ocrStatus");
-            const btn = document.getElementById("ocrBtn");
-
-            if (!input.files[0]) return;
-            const formData = new FormData();
-            formData.append("file", input.files[0]);
-
-            btn.disabled = true;
-            status.classList.remove("hidden");
-            status.className = "font-mono text-[11px] text-amberAccent text-center";
-            status.innerText = "⏳ Extrayendo datos con Groq Vision...";
-
-            try {
-                const res = await fetch(`${API_BASE}/alimentos/vision-ocr`, { method: "POST", body: formData });
-                const prod = await res.json();
-
-                if (prod.calorias_100g > 0 || prod.nombre) {
-                    await fetch(`${API_BASE}/despensa`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            nombre: prod.nombre,
-                            cantidad_gramos: 500,
-                            calorias_100g: prod.calorias_100g,
-                            proteinas_100g: prod.proteinas_100g,
-                            carbohidratos_100g: prod.carbohidratos_100g,
-                            grasas_100g: prod.grasas_100g
-                        })
-                    });
-                    status.className = "font-mono text-[11px] text-matcha font-semibold text-center";
-                    status.innerText = `✅ Alimento detectado: ${prod.nombre} (${prod.calorias_100g} kcal/100g)`;
-                    cargarDespensa();
-                } else {
-                    status.className = "font-mono text-[11px] text-rose-400 text-center";
-                    status.innerText = "❌ No se pudieron leer los macros.";
-                }
-            } catch (err) {
-                status.className = "font-mono text-[11px] text-rose-400 text-center";
-                status.innerText = "❌ Error de red.";
-            } finally {
-                btn.disabled = false;
-            }
-        });
+        window.escaparHtml = escaparHtml;
 
         // --- EXPORTAR A EXCEL ---
         function mostrarEstado(id, texto, tipo) {
@@ -2531,6 +2265,7 @@
             const hoy = new Date();
             if (!inputHasta.value) inputHasta.value = fechaLocal(hoy);
             if (!inputDesde.value) inputDesde.value = fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+            refrescarCamposFecha();
             const desde = inputDesde.value, hasta = inputHasta.value;
             if (desde > hasta) {
                 mostrarEstado("reporteStatus", "❌ La fecha de inicio no puede ser posterior a la de fin.", "error");
@@ -2561,76 +2296,13 @@
             }
         }
 
-        // --- CHAT AGENTE ---
-        document.getElementById("chatForm")?.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const input = document.getElementById("chatInput");
-            const history = document.getElementById("chatHistory");
-            const sendBtn = document.getElementById("sendBtn");
-            const txt = input.value.trim();
-
-            if (!txt) return;
-
-            historialMensajes.push({ role: "user", content: txt });
-            history.innerHTML += `
-                <div class="bg-matchaDark border border-matcha/40 p-3 rounded-xl text-zinc-100 ml-4 font-mono text-[11px]">
-                    <span class="text-[9px] text-matcha font-semibold block uppercase mb-1">USER</span>
-                    <span translate="no">${escaparHtml(txt)}</span>
-                </div>
-            `;
-            input.value = "";
-            history.scrollTop = history.scrollHeight;
-            sendBtn.disabled = true;
-
-            try {
-                const res = await fetch(`${API_BASE}/chat/planificar`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ historial: historialMensajes, idioma: idiomaActual() })
-                });
-                const data = await res.json();
-                historialMensajes.push({ role: "assistant", content: data.respuesta });
-
-                const badgeTool = data.herramientas_usadas.length > 0 
-                    ? `<span class="inline-block bg-matchaDark text-matcha border border-matcha/30 font-mono text-[9px] px-2 py-0.5 rounded mb-1">SYS // TOOL EXECUTED: ${data.herramientas_usadas.join(", ")}</span><br>`
-                    : '';
-
-                history.innerHTML += `
-                    <div class="bg-canvas border border-panelBorder p-3 rounded-xl text-zinc-300 font-mono text-[11px] mr-4">
-                        <span class="text-[9px] text-matcha font-semibold block uppercase mb-1">NUTRI.AI AGENT</span>
-                        ${badgeTool}
-                        <span translate="no">${data.respuesta.replace(/\n/g, '<br>')}</span>
-                    </div>
-                `;
-
-                if (data.herramientas_usadas.includes("herramienta_registrar_comida_consumida")) {
-                    cargarResumenDiario();
-                }
-
-            } catch (err) {
-                history.innerHTML += `<div class="bg-rose-500/15 border border-rose-400/40 p-2 rounded text-rose-400 font-mono text-[10px]">❌ Error de conexión.</div>`;
-            } finally {
-                sendBtn.disabled = false;
-                history.scrollTop = history.scrollHeight;
-            }
-        });
-
         // Inicializar
         estiloBaseGraficas();
         verificarSesion();
         cargarResumenDiario();
     </script>
-    <!-- ESCÁNER 2.0: códigos de barras y lista de la compra -->
+    <!-- LISTA DE LA COMPRA (recetas vs despensa) -->
     <script>
-        // escaparHtml ya está definido en el script principal; redeclararlo aquí hacía fallar todo este bloque
-
-        function mostrarEstado(id, tipo, texto) {
-            const el = document.getElementById(id);
-            const colores = { ok: "text-matcha font-semibold", info: "text-amberAccent", error: "text-rose-400" };
-            el.className = `font-mono text-[11px] text-center ${colores[tipo] || ""}`;
-            el.innerText = texto;
-        }
-
         async function leerError(res) {
             try {
                 const data = await res.json();
@@ -2639,200 +2311,6 @@
                 return `Error ${res.status}`;
             }
         }
-
-        async function anadirADespensa(item) {
-            const res = await fetch(`${API_BASE}/despensa`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(item)
-            });
-            if (!res.ok) throw new Error(await leerError(res));
-            cargarDespensa();
-        }
-
-        async function registrarEnDiario(registro) {
-            const res = await fetch(urlConFecha(`${API_BASE}/diario/consumo`), {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(registro)
-            });
-            if (!res.ok) throw new Error(await leerError(res));
-            cargarResumenDiario();
-        }
-
-        // --- CÓDIGOS DE BARRAS CON OPEN FOOD FACTS ---
-        let ultimoProductoBarcode = null;
-        let escanerBarcode = null;   // { detener: async () => {} }
-
-        async function buscarCodigoBarras(codigo) {
-            codigo = String(codigo || "").replace(/\D/g, "");
-            document.getElementById("barcodeResultado").classList.add("hidden");
-            if (codigo.length < 8 || codigo.length > 14) {
-                mostrarEstado("barcodeStatus", "error", "❌ El código debe tener entre 8 y 14 dígitos.");
-                return;
-            }
-            document.getElementById("barcodeInput").value = codigo;
-            mostrarEstado("barcodeStatus", "info", `⏳ Buscando ${codigo} en Open Food Facts...`);
-            try {
-                const res = await fetch(`${API_BASE}/alimentos/barcode/${codigo}`);
-                if (!res.ok) throw new Error(await leerError(res));
-                ultimoProductoBarcode = await res.json();
-                document.getElementById("barcodeStatus").classList.add("hidden");
-                pintarProductoBarcode();
-            } catch (err) {
-                mostrarEstado("barcodeStatus", "error", `❌ ${err.message}`);
-            }
-        }
-
-        function pintarProductoBarcode() {
-            const p = ultimoProductoBarcode;
-            const cont = document.getElementById("barcodeResultado");
-            cont.innerHTML = `
-                <div class="p-3 bg-canvas border border-panelBorder rounded-xl space-y-3">
-                    <div class="flex gap-3 items-start">
-                        ${p.imagen_url ? `<img src="${escaparHtml(p.imagen_url)}" alt="" class="w-14 h-14 object-contain rounded-lg bg-panel">` : ""}
-                        <div class="min-w-0">
-                            <h4 class="font-display font-bold text-sm text-zinc-100">${escaparHtml(p.nombre)}</h4>
-                            <p class="font-mono text-[10px] text-zinc-500">${escaparHtml(p.marca)} · ${escaparHtml(p.codigo_barras)}</p>
-                            <p class="font-mono text-[10px] text-zinc-400 mt-1">Por 100 g: ${p.calorias_100g} kcal · P ${p.proteinas_100g}g · C ${p.carbohidratos_100g}g · G ${p.grasas_100g}g</p>
-                        </div>
-                    </div>
-                    <div class="flex gap-2 items-center">
-                        <input type="number" id="barcodeGramos" min="1" value="100" class="w-20 bg-panel border border-panelBorder rounded-lg px-2 py-1.5 font-mono text-xs text-zinc-100 text-right focus:border-matcha outline-none">
-                        <span class="font-mono text-[10px] text-zinc-400">gramos</span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" onclick="guardarProductoBarcode('despensa')" class="py-2 bg-panel border border-panelBorder hover:border-matcha text-matcha font-mono text-[10px] font-semibold rounded-xl uppercase transition">+ Despensa</button>
-                        <button type="button" onclick="guardarProductoBarcode('diario')" class="py-2 bg-panel border border-panelBorder hover:border-matcha text-matcha font-mono text-[10px] font-semibold rounded-xl uppercase transition">+ Diario</button>
-                    </div>
-                </div>`;
-            cont.classList.remove("hidden");
-        }
-
-        async function guardarProductoBarcode(destino) {
-            const p = ultimoProductoBarcode;
-            const gramos = parseFloat(document.getElementById("barcodeGramos").value) || 0;
-            if (!p || gramos <= 0) return;
-            const f = gramos / 100;
-            const r = v => Math.round(v * f * 10) / 10;
-            try {
-                if (destino === "despensa") {
-                    await anadirADespensa({
-                        nombre: p.nombre,
-                        cantidad_gramos: gramos,
-                        calorias_100g: p.calorias_100g,
-                        proteinas_100g: p.proteinas_100g,
-                        carbohidratos_100g: p.carbohidratos_100g,
-                        grasas_100g: p.grasas_100g
-                    });
-                    mostrarEstado("barcodeStatus", "ok", `✅ ${p.nombre} (${gramos} g) añadido a la despensa.`);
-                } else {
-                    await registrarEnDiario({
-                        nombre: p.nombre,
-                        calorias: r(p.calorias_100g),
-                        proteinas: r(p.proteinas_100g),
-                        carbohidratos: r(p.carbohidratos_100g),
-                        grasas: r(p.grasas_100g)
-                    });
-                    mostrarEstado("barcodeStatus", "ok", `✅ ${p.nombre} (${gramos} g) registrado en el diario.`);
-                }
-            } catch (err) {
-                mostrarEstado("barcodeStatus", "error", `❌ ${err.message}`);
-            }
-        }
-
-        function cargarScript(src) {
-            return new Promise((resolve, reject) => {
-                if (document.querySelector(`script[src="${src}"]`)) return resolve();
-                const s = document.createElement("script");
-                s.src = src;
-                s.onload = resolve;
-                s.onerror = () => reject(new Error("No se pudo cargar el lector de códigos."));
-                document.head.appendChild(s);
-            });
-        }
-
-        // BarcodeDetector nativo (Chrome Android) o, si no existe (iOS/Safari), la librería html5-qrcode
-        async function iniciarEscanerNativo(contenedor, alDetectar) {
-            const formatos = ["ean_13", "ean_8", "upc_a", "upc_e"];
-            const soportados = await BarcodeDetector.getSupportedFormats();
-            const detector = new BarcodeDetector({ formats: formatos.filter(f => soportados.includes(f)) });
-            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-            const video = document.createElement("video");
-            video.setAttribute("playsinline", "");
-            video.className = "w-full";
-            video.srcObject = stream;
-            contenedor.appendChild(video);
-            await video.play();
-
-            let activo = true;
-            const buscar = async () => {
-                if (!activo) return;
-                try {
-                    const codigos = await detector.detect(video);
-                    if (codigos.length) return alDetectar(codigos[0].rawValue);
-                } catch { /* fotograma no listo */ }
-                requestAnimationFrame(buscar);
-            };
-            buscar();
-            return { detener: async () => { activo = false; stream.getTracks().forEach(t => t.stop()); video.remove(); } };
-        }
-
-        async function iniciarEscanerLibreria(contenedor, alDetectar) {
-            await cargarScript("https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js");
-            const lector = new Html5Qrcode(contenedor.id);
-            await lector.start(
-                { facingMode: "environment" },
-                { fps: 10, qrbox: { width: 260, height: 120 } },
-                texto => alDetectar(texto)
-            );
-            return { detener: async () => { try { await lector.stop(); lector.clear(); } catch { } } };
-        }
-
-        async function detenerEscanerBarcode() {
-            if (escanerBarcode) {
-                const actual = escanerBarcode;
-                escanerBarcode = null;
-                await actual.detener();
-            }
-            document.getElementById("barcode-reader").classList.add("hidden");
-            document.getElementById("btnBarcodeCamara").innerText = "📷 Escanear con la cámara";
-        }
-
-        async function toggleEscanerBarcode() {
-            if (escanerBarcode) return detenerEscanerBarcode();
-
-            const contenedor = document.getElementById("barcode-reader");
-            if (!navigator.mediaDevices?.getUserMedia) {
-                mostrarEstado("barcodeStatus", "error", "❌ La cámara necesita HTTPS (o localhost). Escribe el código a mano.");
-                return;
-            }
-            contenedor.innerHTML = "";
-            contenedor.classList.remove("hidden");
-            document.getElementById("btnBarcodeCamara").innerText = "■ Detener cámara";
-            mostrarEstado("barcodeStatus", "info", "Apunta al código de barras del envoltorio...");
-
-            const alDetectar = async codigo => {
-                if (!escanerBarcode) return;
-                if (navigator.vibrate) navigator.vibrate(80);
-                await detenerEscanerBarcode();
-                buscarCodigoBarras(codigo);
-            };
-
-            try {
-                escanerBarcode = ("BarcodeDetector" in window)
-                    ? await iniciarEscanerNativo(contenedor, alDetectar)
-                    : await iniciarEscanerLibreria(contenedor, alDetectar);
-            } catch (err) {
-                await detenerEscanerBarcode();
-                mostrarEstado("barcodeStatus", "error", `❌ No se pudo abrir la cámara: ${err.message || err}`);
-            }
-        }
-
-        document.getElementById("barcodeForm")?.addEventListener("submit", e => {
-            e.preventDefault();
-            buscarCodigoBarras(document.getElementById("barcodeInput").value);
-        });
 
         // --- LISTA DE LA COMPRA INTELIGENTE ---
         async function cargarRecetasPlanificables() {
@@ -2938,5 +2416,6 @@
     </script>
     <script src="/static/dashboard360.js"></script>
     <script src="/static/comidas.js"></script>
+    <script src="/static/despensa.js"></script>
 </body>
 </html>

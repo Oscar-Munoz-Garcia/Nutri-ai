@@ -32,11 +32,11 @@ def obtener_tendencias(usuario_id: int, dias: int = 7) -> Dict[str, Any]:
                 calorias_por_dia[r.fecha] += r.calorias
                 proteinas_por_dia[r.fecha] += r.proteinas
 
-        # Formatear etiquetas legibles (ej: "21 Oct")
+        # Etiquetas en formato dd/mm (ej: "21/10")
         etiquetas = []
         for f in fechas:
             d = date.fromisoformat(f)
-            etiquetas.append(d.strftime("%d %b"))
+            etiquetas.append(d.strftime("%d/%m"))
 
         # Historial de Peso
         pesos_db = db.query(PesoHistorialDB).filter(

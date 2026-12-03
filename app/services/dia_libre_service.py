@@ -62,7 +62,7 @@ def marcar(usuario_id: int, fecha: str, libre: bool) -> DiasLibresSemana:
             semana = _semana(db, usuario_id, dia)
             if semana.usados >= semana.limite:
                 raise LimiteDiasLibres(
-                    f"Ya has llegado a tu límite de días libres esta semana ({semana.limite}). Puedes cambiarlo en tu perfil."
+                    f"Ya has llegado a tu límite de días libres esta semana ({semana.limite}). Puedes cambiarlo en Planes."
                 )
             db.add(DiaLibreDB(usuario_id=usuario_id, fecha=fecha))
         elif not libre and fila:

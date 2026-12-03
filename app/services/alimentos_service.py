@@ -82,6 +82,26 @@ BASE_ALIMENTOS = [
 ]
 
 
+# Alimentos de la base que se comen por unidades: unidad, unidad en inglés y peso medio de una unidad (g).
+# Sus macros por unidad son fijos: 1 huevo es 1 huevo, pese lo que pese.
+UNIDADES_BASE = {
+    "Huevo": ("huevo", "egg", 60),
+    "Clara de huevo": ("clara", "egg white", 33),
+    "Plátano": ("plátano", "banana", 120),
+    "Manzana": ("manzana", "apple", 180),
+    "Naranja": ("naranja", "orange", 150),
+    "Kiwi": ("kiwi", "kiwi", 75),
+    "Aceite de oliva": ("cucharada", "tablespoon", 10),
+    "Crema de cacahuete": ("cucharada", "tablespoon", 16),
+    "Miel": ("cucharada", "tablespoon", 21),
+    "Mantequilla": ("cucharadita", "teaspoon", 5),
+    "Pan blanco": ("rebanada", "slice", 30),
+    "Pan integral": ("rebanada", "slice", 30),
+    "Yogur natural": ("yogur", "yogurt", 125),
+    "Yogur griego": ("yogur", "yogurt", 125),
+}
+
+
 def _normalizar(texto: str) -> str:
     sin_tildes = unicodedata.normalize("NFD", (texto or "").lower())
     return "".join(c for c in sin_tildes if unicodedata.category(c) != "Mn").strip()
@@ -131,15 +151,37 @@ def buscar_alimentos(consulta: str, usuario_id: int, limite: int = 12) -> List[A
         db.close()
 
     resultados = [_receta(r) for r in recetas if _coincide(consulta, r.nombre)]
+    propios = [_de_despensa(p) for p in despensa if _coincide(consulta, p.nombre)]
+    resultados += propios
+    # Un alimento común que ya está en la despensa sale solo una vez: con los valores de la despensa
+    ya = {_normalizar(a.nombre) for a in propios}
     resultados += [
-        AlimentoPor100g(nombre=p.nombre, origen="despensa", calorias_100g=p.calorias_100g or 0.0,
-                        proteinas_100g=p.proteinas_100g or 0.0, carbohidratos_100g=p.carbohidratos_100g or 0.0,
-                        grasas_100g=p.grasas_100g or 0.0)
-        for p in despensa if _coincide(consulta, p.nombre)
-    ]
-    resultados += [
-        AlimentoPor100g(nombre=es, nombre_en=en, origen="base", calorias_100g=kcal, proteinas_100g=prot,
-                        carbohidratos_100g=carb, grasas_100g=gras)
-        for es, en, kcal, prot, carb, gras in BASE_ALIMENTOS if _coincide(consulta, es, en)
+        _de_base(fila) for fila in BASE_ALIMENTOS
+        if _coincide(consulta, fila[0], fila[1]) and _normalizar(fila[0]) not in ya and _normalizar(fila[1]) not in ya
     ]
     return resultados[:limite]
+
+
+def _de_despensa(p: PantryDB) -> AlimentoPor100g:
+    unidad = (p.unidad or "").strip() or None
+    return AlimentoPor100g(
+        nombre=p.nombre, origen="despensa", id_despensa=str(p.id), calorias_100g=p.calorias_100g or 0.0,
+        proteinas_100g=p.proteinas_100g or 0.0, carbohidratos_100g=p.carbohidratos_100g or 0.0,
+        grasas_100g=p.grasas_100g or 0.0, unidad=unidad, gramos_unidad=p.gramos_unidad if unidad else None,
+        calorias_unidad=(p.calorias_unidad or 0.0) if unidad else None,
+        proteinas_unidad=(p.proteinas_unidad or 0.0) if unidad else None,
+        carbohidratos_unidad=(p.carbohidratos_unidad or 0.0) if unidad else None,
+        grasas_unidad=(p.grasas_unidad or 0.0) if unidad else None)
+
+
+def _de_base(fila) -> AlimentoPor100g:
+    es, en, kcal, prot, carb, gras = fila
+    extra = {}
+    if es in UNIDADES_BASE:
+        unidad, unidad_en, g = UNIDADES_BASE[es]
+        f = g / 100
+        extra = dict(unidad=unidad, unidad_en=unidad_en, gramos_unidad=g, calorias_unidad=round(kcal * f, 1),
+                     proteinas_unidad=round(prot * f, 1), carbohidratos_unidad=round(carb * f, 1),
+                     grasas_unidad=round(gras * f, 1))
+    return AlimentoPor100g(nombre=es, nombre_en=en, origen="base", calorias_100g=kcal, proteinas_100g=prot,
+                           carbohidratos_100g=carb, grasas_100g=gras, **extra)

@@ -74,7 +74,7 @@ def test_plan_por_dia_de_la_semana_y_cambio_puntual():
     assert client.get("/api/v1/planes", headers=cab).json()["semana"][HOY.weekday()] == principal_id
 
 
-def test_racha_y_versus_puntuan_cada_dia_con_su_plan():
+def test_racha_puntua_cada_dia_con_su_plan():
     cab = _cab(crear_usuario("planes_racha"))
     descanso = client.post("/api/v1/planes", headers=cab, json=_plan("Descanso", 1800, 100)).json()
     client.put(f"/api/v1/planes/calendario/{HOY.isoformat()}", headers=cab, json={"plan_id": descanso["id"]})
@@ -83,8 +83,8 @@ def test_racha_y_versus_puntuan_cada_dia_con_su_plan():
 
     hoy = client.get("/api/v1/diario/racha", headers=cab).json()["dias"][-1]
     assert hoy["nivel"] == 3 and hoy["plan"] == "Descanso"
-    yo = next(p for p in client.get("/api/v1/versus", headers=cab).json()["participantes"] if p["es_yo"])
-    assert yo["dias"][-1]["puntuacion"] == 100.0
+    mes = client.get(f"/api/v1/diario/calendario?mes={HOY.isoformat()[:7]}", headers=cab).json()
+    assert mes["dias"][-1]["fecha"] == HOY.isoformat() and mes["dias"][-1]["nivel"] == 3
 
 
 def test_planes_aislados_por_usuario():

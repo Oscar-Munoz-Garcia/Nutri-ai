@@ -3,13 +3,15 @@ from sqlalchemy import inspect, text
 # Columnas añadidas después de la creación inicial de las tablas.
 # create_all() no altera tablas existentes, así que se añaden aquí con ALTER TABLE idempotente.
 COLUMNAS_NUEVAS = {
-    "pantry": {"fecha_registro": "VARCHAR"},
     "recetas": {"ingredientes": "TEXT DEFAULT '[]'", "pasos": "TEXT DEFAULT '[]'"},
     # DEFAULT 1: los usuarios que ya existían no tienen que rellenar el cuestionario de alta
     "perfil": {"apellidos": "VARCHAR DEFAULT ''", "objetivo": "VARCHAR DEFAULT 'mantenimiento'", "registro_completo": "INTEGER DEFAULT 1",
-               "dias_libres_semana": "INTEGER DEFAULT 1"},
-    "planes_nutricion": {"comidas": "TEXT"},
-    "registros_consumo": {"comida": "VARCHAR", "gramos": "FLOAT"},
+               "dias_libres_semana": "INTEGER DEFAULT 1", "peso_objetivo_kg": "FLOAT", "pasos_diarios": "INTEGER"},
+    "planes_nutricion": {"comidas": "TEXT", "modo": "VARCHAR"},
+    "registros_consumo": {"comida": "VARCHAR", "gramos": "FLOAT", "unidad": "VARCHAR", "cantidad": "FLOAT"},
+    # Despensa con raciones por unidad (1 huevo, 1 cucharada...)
+    "pantry": {"fecha_registro": "VARCHAR", "unidad": "VARCHAR", "gramos_unidad": "FLOAT", "calorias_unidad": "FLOAT",
+               "proteinas_unidad": "FLOAT", "carbohidratos_unidad": "FLOAT", "grasas_unidad": "FLOAT"},
 }
 
 # Tablas cuyos datos pertenecen a un usuario concreto
@@ -75,8 +77,25 @@ def _borrar_contrasenas(conn) -> None:
     _marcar_migracion(conn, nombre)
 
 
+def _modo_de_los_planes(conn) -> None:
+    """Migración de UNA SOLA VEZ: los planes guardan ahora su método (macros exactos, calorías totales o
+    calculadora automática). El plan principal hereda el del perfil y los demás quedan como macros exactos,
+    que es como se crearon; no se cambia ninguna meta."""
+    nombre = "modo_de_los_planes_v1"
+    if _migracion_aplicada(conn, nombre):
+        return
+    if inspect(conn).has_table("planes_nutricion"):
+        conn.execute(text(
+            "UPDATE planes_nutricion SET modo = (SELECT p.modo_objetivo FROM perfil p WHERE p.usuario_id = planes_nutricion.usuario_id) "
+            "WHERE es_principal = 1 AND modo IS NULL"
+        ))
+        conn.execute(text("UPDATE planes_nutricion SET modo = 'manual_macros' WHERE modo IS NULL"))
+    _marcar_migracion(conn, nombre)
+
+
 def aplicar_migraciones(engine) -> None:
     with engine.begin() as conn:
         _anadir_columnas_faltantes(conn)
         _asignar_filas_huerfanas(conn)
         _borrar_contrasenas(conn)
+        _modo_de_los_planes(conn)

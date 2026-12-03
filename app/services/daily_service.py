@@ -3,7 +3,7 @@ from typing import Optional
 from app.models.daily import ObjetivosMacros, PlanAplicado, RegistroConsumo, ResumenDiario
 from app.db.session import SessionLocal
 from app.db.models import RegistroConsumoDB, PerfilDB
-from app.services import dia_libre_service, plan_service
+from app.services import dia_libre_service, pantry_service, plan_service
 
 
 def _fecha_hoy() -> str:
@@ -49,13 +49,46 @@ def registrar_consumo(registro: RegistroConsumo, usuario_id: int, fecha: Optiona
             carbohidratos=registro.carbohidratos,
             grasas=registro.grasas,
             comida=(registro.comida or "").strip() or None,
-            gramos=registro.gramos
+            gramos=registro.gramos,
+            unidad=(registro.unidad or "").strip() or None,
+            cantidad=registro.cantidad if (registro.unidad or "").strip() else None
         )
         db.add(nuevo)
         db.commit()
-        return registro.model_copy(update={"id": nuevo.id})
+        nuevo_id = nuevo.id
     finally:
         db.close()
+    # Cada alimento que se apunta (salvo recetas) queda en la despensa con sus macros por 100 g o por unidad
+    if registro.origen:
+        pantry_service.recordar_desde_registro(registro, usuario_id, fecha=fecha_target)
+    return registro.model_copy(update={"id": nuevo_id, "origen": None})
+
+
+def actualizar_registro_consumo(registro_id: int, datos: RegistroConsumo, usuario_id: int) -> Optional[RegistroConsumo]:
+    """Corrige un alimento ya apuntado: cantidad (80 g que eran 100 g), unidades, comida o macros."""
+    db = SessionLocal()
+    try:
+        r = db.query(RegistroConsumoDB).filter(
+            RegistroConsumoDB.id == registro_id, RegistroConsumoDB.usuario_id == usuario_id
+        ).first()
+        if not r:
+            return None
+        r.nombre = datos.nombre
+        r.calorias, r.proteinas, r.carbohidratos, r.grasas = datos.calorias, datos.proteinas, datos.carbohidratos, datos.grasas
+        r.comida = (datos.comida or "").strip() or None
+        r.gramos = datos.gramos
+        r.unidad = (datos.unidad or "").strip() or None
+        r.cantidad = datos.cantidad if r.unidad else None
+        db.commit()
+        return _a_registro(r)
+    finally:
+        db.close()
+
+
+def _a_registro(r: RegistroConsumoDB) -> RegistroConsumo:
+    return RegistroConsumo(id=r.id, nombre=r.nombre, calorias=r.calorias, proteinas=r.proteinas,
+                           carbohidratos=r.carbohidratos, grasas=r.grasas, comida=r.comida, gramos=r.gramos,
+                           unidad=r.unidad, cantidad=r.cantidad)
 
 
 def eliminar_registro_consumo(registro_id: int, usuario_id: int) -> bool:
@@ -92,18 +125,7 @@ def obtener_resumen_diario(usuario_id: int, fecha: Optional[str] = None) -> Resu
             RegistroConsumoDB.usuario_id == usuario_id,
             RegistroConsumoDB.fecha == fecha_target
         ).all()
-        registros = [
-            RegistroConsumo(
-                id=r.id,
-                nombre=r.nombre,
-                calorias=r.calorias,
-                proteinas=r.proteinas,
-                carbohidratos=r.carbohidratos,
-                grasas=r.grasas,
-                comida=r.comida,
-                gramos=r.gramos
-            ) for r in registros_db
-        ]
+        registros = [_a_registro(r) for r in registros_db]
 
         cal_tot = sum(r.calorias for r in registros)
         prot_tot = sum(r.proteinas for r in registros)

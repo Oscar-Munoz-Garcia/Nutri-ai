@@ -1,13 +1,10 @@
 from datetime import date, timedelta
 from typing import Dict, List, Optional, Tuple
 from app.db.session import SessionLocal
-from app.db.models import UsuarioDB, PerfilDB, PesoHistorialDB, RegistroConsumoDB
-from app.models.metabolic import (
-    PesoEntrada, PesoRegistro, TDEEDinamico, DiaCumplimiento, CumplimientoUsuario, Versus
-)
+from app.db.models import PerfilDB, PesoHistorialDB, RegistroConsumoDB
+from app.models.metabolic import PesoEntrada, PesoRegistro, TDEEDinamico
 from app.models.profile import PerfilUsuario
 from app.services.profile_service import calcular_mifflin_st_jeor
-from app.services.friends_service import ids_amigos
 from app.services import dia_libre_service, plan_service
 
 # Energía aproximada de 1 kg de tejido corporal (mezcla grasa/magro)
@@ -17,11 +14,6 @@ KCAL_POR_KG = 7700.0
 MIN_PESAJES = 3
 MIN_DIAS_ENTRE_PESAJES = 7
 MIN_DIAS_CON_REGISTRO = 7
-
-# Tolerancia calórica: 100% dentro de ±10% de la meta, 0% a partir de ±30%
-TOLERANCIA_CAL_OK = 0.10
-TOLERANCIA_CAL_MAX = 0.30
-
 
 # --- UTILIDADES PURAS (sin BD, testeables) ---
 
@@ -70,21 +62,6 @@ def calcular_tdee(ingestas: Dict[str, float], pesajes: List[Tuple[str, float]]) 
         "xs": xs,
     }
 
-
-def puntuar_dia(calorias: float, proteinas: float, meta_cal: float, meta_prot: float) -> float:
-    """Puntuación 0-1 de un día: media entre precisión calórica y proteína alcanzada."""
-    if calorias <= 0:
-        return 0.0
-    desviacion = abs(calorias - meta_cal) / meta_cal if meta_cal > 0 else 0.0
-    if desviacion <= TOLERANCIA_CAL_OK:
-        score_cal = 1.0
-    else:
-        score_cal = max(0.0, 1.0 - (desviacion - TOLERANCIA_CAL_OK) / (TOLERANCIA_CAL_MAX - TOLERANCIA_CAL_OK))
-    score_prot = min(1.0, proteinas / meta_prot) if meta_prot > 0 else 1.0
-    return (score_cal + score_prot) / 2
-
-
-# --- ACCESO A DATOS ---
 
 def _perfil_de(db, usuario_id: int) -> Optional[PerfilDB]:
     return db.query(PerfilDB).filter(PerfilDB.usuario_id == usuario_id).first()
@@ -171,7 +148,7 @@ def obtener_tdee_dinamico(usuario_id: int, dias: int = 28) -> TDEEDinamico:
         perfil = _perfil_de(db, usuario_id)
         perfil_modelo = PerfilUsuario(
             nombre=perfil.nombre, edad=perfil.edad, peso_kg=perfil.peso_kg, altura_cm=perfil.altura_cm,
-            genero=perfil.genero, nivel_actividad=perfil.nivel_actividad
+            genero=perfil.genero, nivel_actividad=perfil.nivel_actividad, pasos_diarios=perfil.pasos_diarios
         ) if perfil else PerfilUsuario()
         tdee_teorico = calcular_mifflin_st_jeor(perfil_modelo).calorias_objetivo
 
@@ -219,73 +196,4 @@ def obtener_tdee_dinamico(usuario_id: int, dias: int = 28) -> TDEEDinamico:
         r2=round(resultado["r2"], 2),
         recta=recta,
         **base
-    )
-
-
-# --- VERSUS / CUMPLIMIENTO SEMANAL ---
-
-def _cumplimiento_semana(db, usuario_id: int, lunes: date, hasta: date) -> List[DiaCumplimiento]:
-    """Días de lunes a `hasta`, sin los días libres. El día de hoy solo cuenta si ya tiene comidas registradas.
-    Cada día se puntúa contra las metas del plan de nutrición que tocaba ese día."""
-    hoy = date.today()
-    fechas = [(lunes + timedelta(days=i)).isoformat() for i in range((hasta - lunes).days + 1)]
-    ingestas = _ingestas_por_dia(db, usuario_id, fechas)
-    planes = plan_service.planes_por_fecha(db, usuario_id, fechas)
-    libres = dia_libre_service.fechas_libres(db, usuario_id, fechas)
-    dias = []
-    for f in fechas:
-        cal, prot = ingestas[f]
-        # Los días libres no puntúan; hoy solo cuenta si ya tiene comidas registradas
-        if f in libres or (f == hoy.isoformat() and cal <= 0):
-            continue
-        plan = planes[f]
-        dias.append(DiaCumplimiento(
-            fecha=f, calorias=round(cal), proteinas=round(prot, 1),
-            puntuacion=round(puntuar_dia(cal, prot, plan.calorias_objetivo, plan.proteinas_objetivo) * 100, 1)
-        ))
-    return dias
-
-
-def _porcentaje(dias: List[DiaCumplimiento]) -> float:
-    return round(sum(d.puntuacion for d in dias) / len(dias), 1) if dias else 0.0
-
-
-def obtener_versus(usuario_actual_id: int) -> Versus:
-    hoy = date.today()
-    lunes = hoy - timedelta(days=hoy.weekday())
-    lunes_anterior = lunes - timedelta(days=7)
-    db = SessionLocal()
-    try:
-        # El duelo es solo entre tú y tus amigos aceptados
-        ids = [usuario_actual_id] + ids_amigos(db, usuario_actual_id)
-        participantes = []
-        for usuario in db.query(UsuarioDB).filter(UsuarioDB.id.in_(ids)).order_by(UsuarioDB.id).all():
-            perfil = _perfil_de(db, usuario.id)
-            dias = _cumplimiento_semana(db, usuario.id, lunes, hoy)
-            dias_ant = _cumplimiento_semana(db, usuario.id, lunes_anterior, lunes - timedelta(days=1))
-            es_yo = usuario.id == usuario_actual_id
-            if not es_yo:
-                # Privacidad: del resto solo se comparte la puntuación, no lo que comen
-                for d in dias:
-                    d.calorias = d.proteinas = None
-            participantes.append(CumplimientoUsuario(
-                usuario_id=usuario.id,
-                nombre=(perfil.nombre if perfil and perfil.nombre and perfil.nombre != "Usuario" else usuario.username),
-                es_yo=es_yo,
-                porcentaje_semana=_porcentaje(dias),
-                porcentaje_semana_anterior=_porcentaje(dias_ant),
-                dias_cumplidos=sum(1 for d in dias if d.puntuacion >= 90),
-                dias_evaluados=len(dias),
-                dias=dias,
-            ))
-    finally:
-        db.close()
-
-    participantes.sort(key=lambda p: p.porcentaje_semana, reverse=True)
-    lider = participantes[0].usuario_id if participantes and participantes[0].porcentaje_semana > 0 else None
-    return Versus(
-        semana_inicio=lunes.isoformat(),
-        semana_fin=(lunes + timedelta(days=6)).isoformat(),
-        lider_id=lider,
-        participantes=participantes,
     )

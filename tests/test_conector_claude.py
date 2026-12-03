@@ -146,8 +146,11 @@ def test_errores_de_registro_no_apuntan_nada():
     assert r["isError"] and "Desayuno, Comida, Cena" in r["content"][0]["text"]
     r = _herramienta(acceso, "registrar_alimentos", {"alimentos": [{"nombre": "Plato raro de mi abuela", "gramos": 300}]})
     assert r["isError"] and "calorias_100g" in r["content"][0]["text"]
-    r = _herramienta(acceso, "registrar_alimentos", {"alimentos": [{"nombre": "Huevo"}]})
+    r = _herramienta(acceso, "registrar_alimentos", {"alimentos": [{"nombre": "Pechuga de pavo"}]})
     assert r["isError"] and "gramos" in r["content"][0]["text"]
+    # Un huevo va por unidades: sin gramos ni unidades se piden las unidades
+    r = _herramienta(acceso, "registrar_alimentos", {"alimentos": [{"nombre": "Huevo"}]})
+    assert r["isError"] and "unidades" in r["content"][0]["text"]
     assert _herramienta(acceso, "resumen_dia", {"fecha": "2026-11-29"})["structuredContent"]["consumido"]["calorias"] == 0
 
     # Alimento que no está: con valores por 100 g o con macros totales sí se apunta

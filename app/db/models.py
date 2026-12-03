@@ -45,6 +45,9 @@ class PerfilDB(Base):
     grasas_objetivo = Column(Float, default=70.0)
     # Cuántos días libres (comidas fuera) se permite marcar por semana
     dias_libres_semana = Column(Integer, default=1)
+    # Peso al que quiere llegar y pasos que suele dar al día (los pasos suman al gasto en la calculadora)
+    peso_objetivo_kg = Column(Float, nullable=True)
+    pasos_diarios = Column(Integer, nullable=True)
 
 class PesoHistorialDB(Base):
     __tablename__ = "peso_historial"
@@ -69,6 +72,14 @@ class PantryDB(Base):
     carbohidratos_100g = Column(Float, default=0.0)
     grasas_100g = Column(Float, default=0.0)
     fecha_registro = Column(String, nullable=True)
+    # Ración por unidad (1 huevo, 1 cucharada...): sus macros son fijos por unidad, pese lo que pese.
+    # Sin unidad, el alimento va por gramos con los valores *_100g.
+    unidad = Column(String, nullable=True)
+    gramos_unidad = Column(Float, nullable=True)
+    calorias_unidad = Column(Float, nullable=True)
+    proteinas_unidad = Column(Float, nullable=True)
+    carbohidratos_unidad = Column(Float, nullable=True)
+    grasas_unidad = Column(Float, nullable=True)
 
 
 class RecetaDB(Base):
@@ -106,6 +117,9 @@ class RegistroConsumoDB(Base):
     # Comida del plan a la que pertenece (Desayuno, Cena...) y gramos, si se añadió por peso
     comida = Column(String, nullable=True)
     gramos = Column(Float, nullable=True)
+    # Si se apuntó por unidades (2 huevos): la unidad y cuántas
+    unidad = Column(String, nullable=True)
+    cantidad = Column(Float, nullable=True)
 
 class AmistadDB(Base):
     """Solicitud de amistad entre dos usuarios. estado: 'pendiente' o 'aceptada' (una rechazada se borra)."""
@@ -137,6 +151,8 @@ class PlanNutricionDB(Base):
     grasas_objetivo = Column(Float, default=70.0)
     # Comidas del día en este plan, en orden: JSON '["Desayuno", "Comida", "Cena"]'
     comidas = Column(Text, nullable=True)
+    # Cómo se calcularon las metas: manual_macros, manual_calorias o mifflin_st_jeor (se recalcula con el perfil)
+    modo = Column(String, nullable=True)
 
 
 class PlanFechaDB(Base):

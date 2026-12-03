@@ -21,11 +21,12 @@ def test_macros_exactos_cuadran_con_las_calorias_del_formulario():
     assert obj["grasas_objetivo"] == 80
 
 
-def test_pantalla_perfil_trae_campo_kcal_y_aviso_de_plan_principal():
+def test_formulario_de_plan_trae_los_tres_metodos():
+    # Los «Objetivos diarios» se fusionaron con «Tus planes»: cada plan elige su método
     html = client.get("/").text
-    for marca in ('id="prof-kcal-exactas"', 'id="aviso-kcal-exactas"', 'id="modalPlanPrincipal"',
-                  'id="btn-modo-pct"', 'id="prof-pct-prot"',
-                  "Esto actualiza solo el plan principal, puedes crear más planes en 'Tus Planes'."):
-        assert marca in html
-    i18n = client.get("/static/i18n.js").text
-    assert "Esto actualiza solo el plan principal, puedes crear más planes en 'Tus Planes'." in i18n
+    form = html[html.index('id="planForm"'):html.index('</form>', html.index('id="planForm"'))]
+    for marca in ('id="plan-modo"', 'value="manual_macros"', 'value="manual_calorias"', 'value="mifflin_st_jeor"',
+                  'id="plan-kcal-exactas"', 'id="aviso-kcal-exactas"', 'id="btn-modo-pct"', 'id="plan-pct-prot"',
+                  'id="plan-cal-tot"', 'id="calculo-automatico"'):
+        assert marca in form
+    assert 'id="perfilForm"' not in html and 'id="modalPlanPrincipal"' not in html

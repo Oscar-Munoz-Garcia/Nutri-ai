@@ -23,17 +23,25 @@
         }
         .nx-card { background: var(--nx-surface); border: 1px solid var(--nx-border); border-radius: 1.25rem; padding: 1.25rem; color: var(--nx-text); }
         .nx-muted { color: var(--nx-muted); }
-        .nx-heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; overflow-x: auto; padding-bottom: 4px; }
         .nx-cell { width: 12px; height: 12px; border-radius: 3px; background: var(--nx-heat-0); }
         .nx-cell[data-n="1"] { background: var(--nx-heat-1); }
         .nx-cell[data-n="2"] { background: var(--nx-heat-2); }
         .nx-cell[data-n="3"] { background: var(--nx-heat-3); }
         .nx-cell[data-n="libre"] { background: transparent; border: 1.5px dashed var(--nx-heat-2); }
-        .nx-cell.nx-hoy { outline: 2px solid var(--nx-accent); outline-offset: 1px; }
-        .nx-cell.nx-futuro { visibility: hidden; }
+        /* Calendario mensual: semanas de lunes a domingo; hoy y el día que miras cambian de color, sin reborde */
+        .nx-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+        .nx-mes-cab { text-align: center; font-size: 10px; text-transform: uppercase; color: var(--nx-muted); padding-bottom: 2px; }
+        .nx-mes .nx-cell { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+                           font-size: 12px; font-weight: 600; color: var(--nx-text); }
+        .nx-mes .nx-cell[data-n="2"], .nx-mes .nx-cell[data-n="3"] { color: #fff; }
+        .nx-mes .nx-cell.nx-hueco { background: transparent; }
+        .nx-mes .nx-cell.nx-futuro { background: transparent; color: var(--nx-muted); opacity: .45; cursor: default; }
+        .nx-mes .nx-cell.nx-hoy { background: var(--nx-accent); color: #fff; }
+        .nx-mes .nx-cell.nx-sel { background: #f5a524; color: #1b1b1b; }
         .nx-dia { padding: 0; border: 0; cursor: pointer; }
-        .nx-dia:hover { filter: brightness(1.35); }
-        .nx-cell.nx-sel { outline: 2px solid #f5a524; outline-offset: 1px; }
+        .nx-dia:hover { filter: brightness(1.25); }
+        .nx-mes-nav { width: 2rem; height: 2rem; border-radius: .6rem; border: 1px solid var(--nx-border); color: var(--nx-muted); }
+        .nx-mes-nav:disabled { opacity: .3; }
         .nx-stat { background: var(--nx-surface-2); border: 1px solid var(--nx-border); border-radius: 1rem; padding: .6rem .75rem; }
         .nx-btn { border-radius: 9999px; padding: .55rem 1rem; font-weight: 600; font-size: .75rem; transition: opacity .2s, transform .1s; }
         .nx-btn:active { transform: scale(.97); }
@@ -63,24 +71,62 @@
     document.head.appendChild(estilos);
 
     // ---------- CALENDARIO DE CONSTANCIA ----------
+    // Un mes como un calendario normal: columnas de lunes a domingo (si el 1 es martes, va en la segunda),
+    // con ◀ ▶ para cambiar de mes. Los días sin nada apuntado salen más oscuros que los registrados.
+    const NOMBRES_MES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+    const CABECERA_SEMANA = ["L", "M", "X", "J", "V", "S", "D"];
+    const CABECERA_SEMANA_EN = ["M", "T", "W", "T", "F", "S", "S"];
+    let mesVisto = null;          // "YYYY-MM"
+    let diaDiarioAnterior = null; // para seguir al Diario cuando cambia de mes
+
+    const mesDe = (fecha) => fecha.slice(0, 7);
+    const fechaDDMM = (f) => (window.formatoFecha ? window.formatoFecha(f) : f);
+
+    function moverMesConstancia(paso) {
+        const [a, m] = mesVisto.split("-").map(Number);
+        const d = new Date(a, m - 1 + paso, 1);
+        mesVisto = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        cargarRacha();
+    }
+
     async function cargarRacha() {
         const cont = document.getElementById("dash-racha");
         if (!cont) return;
+        const diario = typeof window.fechaDiario === "function" ? window.fechaDiario() : null;
+        // Si en el Diario se abre un día de otro mes, el calendario salta a ese mes
+        if (diario && (diario !== diaDiarioAnterior || !mesVisto)) mesVisto = mesDe(diario);
+        diaDiarioAnterior = diario;
         try {
-            const res = await fetch(`${API_BASE}/diario/racha?dias=112`);
-            if (!res.ok) throw new Error(res.status);
-            const data = await res.json();
-            const hoy = data.hasta;
-            const celdas = data.dias.map(d => {
-                const titulo = `${d.fecha}: ${d.calorias} kcal · ${d.proteinas} g prot` +
+            const [resRacha, resMes] = await Promise.all([
+                fetch(`${API_BASE}/diario/racha?dias=112`),
+                fetch(`${API_BASE}/diario/calendario?mes=${mesVisto || ""}`)
+            ]);
+            if (!resRacha.ok || !resMes.ok) throw new Error(resRacha.status);
+            const data = await resRacha.json();
+            const mes = await resMes.json();
+            mesVisto = mes.mes;
+            const hoy = mes.hoy;
+            const porFecha = Object.fromEntries(mes.dias.map(d => [d.fecha, d]));
+            const [anio, numMes] = mes.mes.split("-").map(Number);
+            const diasMes = Number(mes.ultimo.slice(8, 10));
+            const hueco = (new Date(anio, numMes - 1, 1).getDay() + 6) % 7; // lunes = 0
+            const ingles = window.idiomaActual?.() === "en";
+
+            const celdas = [];
+            for (let i = 0; i < hueco; i++) celdas.push('<div class="nx-cell nx-hueco"></div>');
+            for (let dia = 1; dia <= diasMes; dia++) {
+                const fecha = `${mes.mes}-${String(dia).padStart(2, "0")}`;
+                const d = porFecha[fecha];
+                if (!d) { celdas.push(`<div class="nx-cell nx-futuro" translate="no">${dia}</div>`); continue; }
+                const titulo = `${fechaDDMM(d.fecha)}: ${d.calorias} kcal · ${d.proteinas} g prot` +
                     (d.libre ? " · 🍽 día libre" : d.nivel === 3 ? " ✓ metas cumplidas" : d.nivel === 0 ? " · sin registros" : "");
+                const clases = ["nx-cell", "nx-dia"];
+                if (fecha === hoy) clases.push("nx-hoy");
+                else if (diario && fecha === diario) clases.push("nx-sel");
                 // Cada día es clicable: abre ese día en el Diario para consultarlo o registrar comidas
-                const sel = typeof window.fechaDiario === "function" && d.fecha === window.fechaDiario() && d.fecha !== hoy;
-                return `<button type="button" onclick="window.irADiaDiario && irADiaDiario('${d.fecha}')" class="nx-cell nx-dia${d.fecha === hoy ? " nx-hoy" : ""}${sel ? " nx-sel" : ""}" data-n="${d.libre ? "libre" : d.nivel}" title="${esc(titulo)}" aria-label="${esc(d.fecha)}"></button>`;
-            });
-            // Rellenar hasta el domingo para cerrar la última columna
-            const resto = (7 - (data.dias.length % 7)) % 7;
-            for (let i = 0; i < resto; i++) celdas.push('<div class="nx-cell nx-futuro"></div>');
+                celdas.push(`<button type="button" onclick="window.irADiaDiario && irADiaDiario('${fecha}')" class="${clases.join(" ")}" data-n="${d.libre ? "libre" : d.nivel}" title="${esc(titulo)}" aria-label="${esc(fechaDDMM(fecha))}" translate="no">${dia}</button>`);
+            }
+            const esMesActual = mes.mes === mesDe(hoy);
 
             cont.innerHTML = `
                 <div class="nx-card space-y-4">
@@ -91,13 +137,23 @@
                         </div>
                         <span class="text-[10px] nx-muted text-right">Meta: ${Math.round(data.meta_calorias)} kcal ±10%<br>y ${Math.round(data.meta_proteinas)} g proteína ±10%</span>
                     </div>
-                    <div class="nx-heat">${celdas.join("")}</div>
-                    <div class="flex items-center justify-end gap-1.5 text-[10px] nx-muted">
+                    <div class="flex items-center justify-between">
+                        <button type="button" class="nx-mes-nav" onclick="moverMesConstancia(-1)" title="Mes anterior" aria-label="Mes anterior">◀</button>
+                        <span class="font-display font-semibold text-sm"><span>${NOMBRES_MES[numMes - 1]}</span> <span translate="no">${anio}</span></span>
+                        <button type="button" class="nx-mes-nav" onclick="moverMesConstancia(1)" title="Mes siguiente" aria-label="Mes siguiente" ${esMesActual ? "disabled" : ""}>▶</button>
+                    </div>
+                    <div class="nx-mes">
+                        ${(ingles ? CABECERA_SEMANA_EN : CABECERA_SEMANA).map(d => `<span class="nx-mes-cab" translate="no">${d}</span>`).join("")}
+                        ${celdas.join("")}
+                    </div>
+                    <div class="flex flex-wrap items-center justify-end gap-1.5 text-[10px] nx-muted">
                         <span>Sin datos</span>
                         <div class="nx-cell" data-n="0"></div><div class="nx-cell" data-n="1"></div>
                         <div class="nx-cell" data-n="2"></div><div class="nx-cell" data-n="3"></div>
                         <span>Ambas metas</span>
                         <div class="nx-cell ml-2" data-n="libre"></div><span>Día libre</span>
+                        <div class="nx-cell ml-2" style="background: var(--nx-accent)"></div><span>Hoy</span>
+                        <div class="nx-cell ml-2" style="background: #f5a524"></div><span>Día que ves</span>
                     </div>
                     <div class="grid grid-cols-3 gap-2 text-center">
                         <div class="nx-stat"><span class="block text-lg font-bold">${data.mejor_racha}</span><span class="text-[10px] nx-muted">Mejor racha</span></div>
@@ -466,7 +522,7 @@
     }
 
     Object.assign(window, {
-        cargarRacha, abrirRegistroRapido, cerrarRegistroRapido, alternarDictado, interpretarRegistroRapido,
+        cargarRacha, moverMesConstancia, abrirRegistroRapido, cerrarRegistroRapido, alternarDictado, interpretarRegistroRapido,
         editarItemRapido, elegirComidaRapida, quitarItemRapido, guardarRegistroRapido,
         abrirModoCocina, cerrarModoCocina, marcarIngrediente, irAPaso, iniciarTemporizador, quitarTemporizador
     });

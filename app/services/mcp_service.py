@@ -16,10 +16,13 @@ VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 INFO_SERVIDOR = {"name": "nutriai", "title": "NutriAI Studio", "version": "1.0.0"}
 INSTRUCCIONES = (
     "NutriAI es el diario de comidas y macros del usuario. Cuando diga lo que ha comido, apúntalo con "
-    "registrar_alimentos (gramos de cada alimento y la comida del plan: Desayuno, Comida, Cena...). "
+    "registrar_alimentos (gramos o unidades de cada alimento y la comida del plan: Desayuno, Comida, Cena...). "
+    "Los alimentos salen primero de su despensa (lo que ya ha comido otras veces, con sus macros por 100 g o "
+    "por unidad, p. ej. 1 huevo), luego de sus recetas y de una base común: usa buscar_alimento si dudas. "
+    "Los alimentos por unidad se apuntan con 'unidades' (2 huevos = unidades: 2). "
     "Si un alimento es ambiguo (p. ej. arroz cocido o crudo), la herramienta devuelve las opciones: "
     "elige la evidente o pregunta al usuario. Si no está en NutriAI, pasa sus valores por 100 g o sus "
-    "macros totales. Usa resumen_dia para ver lo que lleva y lo que le falta para su objetivo."
+    "macros totales; quedará guardado en su despensa. Usa resumen_dia para ver lo que lleva y lo que le falta."
 )
 
 
@@ -79,22 +82,30 @@ def buscar_alimento(usuario_id: int, args: dict) -> dict:
     texto = str(args.get("texto") or "").strip()
     resultados = alimentos_service.buscar_alimentos(texto, usuario_id, limite=15)
     return {
-        "resultados": [
-            {
-                "nombre": a.nombre,
-                "nombre_en": a.nombre_en,
-                "origen": a.origen,
-                "por": "ración" if a.por_racion else "100 g",
-                "gramos_racion": a.gramos_racion,
-                "calorias": _r1(a.calorias_100g),
-                "proteinas": _r1(a.proteinas_100g),
-                "carbohidratos": _r1(a.carbohidratos_100g),
-                "grasas": _r1(a.grasas_100g),
-            }
-            for a in resultados
-        ],
-        "nota": "Valores por 100 g (o por ración en recetas). Si no aparece, registrar_alimentos acepta valores propios.",
+        "resultados": [_resultado_busqueda(a) for a in resultados],
+        "nota": ("Valores por 100 g (o por ración en recetas). Los que tienen 'por_unidad' se comen por unidades "
+                 "(1 huevo, 1 cucharada...): apúntalos con 'unidades'. Si no aparece, registrar_alimentos acepta valores propios."),
     }
+
+
+def _resultado_busqueda(a) -> dict:
+    datos = {
+        "nombre": a.nombre,
+        "nombre_en": a.nombre_en,
+        "origen": a.origen,
+        "por": "ración" if a.por_racion else "100 g",
+        "gramos_racion": a.gramos_racion,
+        "calorias": _r1(a.calorias_100g),
+        "proteinas": _r1(a.proteinas_100g),
+        "carbohidratos": _r1(a.carbohidratos_100g),
+        "grasas": _r1(a.grasas_100g),
+    }
+    if a.unidad:
+        datos["por_unidad"] = {
+            "unidad": a.unidad, "gramos_unidad": a.gramos_unidad, "calorias": _r1(a.calorias_unidad),
+            "proteinas": _r1(a.proteinas_unidad), "carbohidratos": _r1(a.carbohidratos_unidad), "grasas": _r1(a.grasas_unidad),
+        }
+    return datos
 
 
 def _elegir_alimento(usuario_id: int, nombre: str):
@@ -121,14 +132,19 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
         raise ErrorHerramienta("Cada alimento necesita un 'nombre'.")
     gramos = _numero(item, "gramos", 0.1, 9999)
     raciones = _numero(item, "raciones", 0.05, 100)
+    unidades = _numero(item, "unidades", 0.05, 500)
+    unidad = str(item.get("unidad") or "").strip()[:30] or None
     totales = [_numero(item, c) for c in ("calorias", "proteinas", "carbohidratos", "grasas")]
     por100 = [_numero(item, c) for c in ("calorias_100g", "proteinas_100g", "carbohidratos_100g", "grasas_100g")]
+    origen = "claude"
 
     if any(v is not None for v in totales):
         # Macros totales que da Claude (un plato de restaurante, una etiqueta...)
         if any(v is None for v in totales):
             raise ErrorHerramienta(f"'{nombre}': con macros totales hacen falta los cuatro (calorias, proteinas, carbohidratos, grasas).")
         kcal, prot, carb, gras = totales
+        if not (unidad and unidades):
+            unidad = unidades = None
     elif any(v is not None for v in por100):
         if any(v is None for v in por100):
             raise ErrorHerramienta(f"'{nombre}': con valores por 100 g hacen falta los cuatro.")
@@ -136,10 +152,14 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
             raise ErrorHerramienta(f"'{nombre}': indica los gramos que se ha comido.")
         f = gramos / 100
         kcal, prot, carb, gras = (v * f for v in por100)
+        unidad = unidades = None
     else:
         alimento = _elegir_alimento(usuario_id, nombre)
         nombre = alimento.nombre
+        unidad = None
         if alimento.por_racion:
+            origen = "receta"
+            raciones = raciones or unidades
             if raciones is None and gramos is not None and alimento.gramos_racion:
                 raciones = gramos / alimento.gramos_racion
             raciones = raciones or 1.0
@@ -148,17 +168,36 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
             if gramos is None and raciones != 1:
                 # Sin peso conocido, las raciones van en el nombre, como en la app
                 nombre = f"{nombre} · {raciones:g} raciones"
-            f = raciones
+            kcal, prot, carb, gras = (alimento.calorias_100g * raciones, alimento.proteinas_100g * raciones,
+                                      alimento.carbohidratos_100g * raciones, alimento.grasas_100g * raciones)
+        elif alimento.unidad and (unidades is not None or raciones is not None or gramos is None):
+            # Alimento por unidades (1 huevo es 1 huevo, pese lo que pese)
+            unidades = unidades or raciones
+            if unidades is None:
+                raise ErrorHerramienta(f"'{nombre}' va por unidades ({alimento.unidad}): indica cuántas con 'unidades'.")
+            unidad = alimento.unidad
+            if gramos is None and alimento.gramos_unidad:
+                gramos = alimento.gramos_unidad * unidades
+            kcal, prot, carb, gras = (alimento.calorias_unidad * unidades, alimento.proteinas_unidad * unidades,
+                                      alimento.carbohidratos_unidad * unidades, alimento.grasas_unidad * unidades)
         else:
             if gramos is None:
                 raise ErrorHerramienta(f"'{nombre}': indica los gramos que se ha comido.")
-            f = gramos / 100
-        kcal, prot, carb, gras = (alimento.calorias_100g * f, alimento.proteinas_100g * f,
-                                  alimento.carbohidratos_100g * f, alimento.grasas_100g * f)
+            if not any((alimento.calorias_100g, alimento.proteinas_100g, alimento.carbohidratos_100g, alimento.grasas_100g)) \
+                    and alimento.unidad and alimento.gramos_unidad:
+                # Solo se saben sus valores por unidad: los gramos se pasan a unidades
+                unidad, unidades = alimento.unidad, gramos / alimento.gramos_unidad
+                kcal, prot, carb, gras = (alimento.calorias_unidad * unidades, alimento.proteinas_unidad * unidades,
+                                          alimento.carbohidratos_unidad * unidades, alimento.grasas_unidad * unidades)
+            else:
+                f = gramos / 100
+                kcal, prot, carb, gras = (alimento.calorias_100g * f, alimento.proteinas_100g * f,
+                                          alimento.carbohidratos_100g * f, alimento.grasas_100g * f)
 
     return RegistroConsumo(nombre=nombre[:120], calorias=round(kcal, 1), proteinas=round(prot, 1),
                            carbohidratos=round(carb, 1), grasas=round(gras, 1), comida=comida,
-                           gramos=round(gramos, 1) if gramos else None)
+                           gramos=round(gramos, 1) if gramos else None, unidad=unidad,
+                           cantidad=round(unidades, 2) if unidad and unidades else None, origen=origen)
 
 
 def _totales(resumen) -> dict:
@@ -173,8 +212,11 @@ def _totales(resumen) -> dict:
 
 
 def _registro(r: RegistroConsumo) -> dict:
-    return {"id": r.id, "nombre": r.nombre, "comida": r.comida, "gramos": r.gramos, "calorias": r.calorias,
-            "proteinas": r.proteinas, "carbohidratos": r.carbohidratos, "grasas": r.grasas}
+    datos = {"id": r.id, "nombre": r.nombre, "comida": r.comida, "gramos": r.gramos, "calorias": r.calorias,
+             "proteinas": r.proteinas, "carbohidratos": r.carbohidratos, "grasas": r.grasas}
+    if r.unidad:
+        datos.update(unidad=r.unidad, unidades=r.cantidad)
+    return datos
 
 
 def registrar_alimentos(usuario_id: int, args: dict) -> dict:
@@ -247,8 +289,9 @@ HERRAMIENTAS = {
         "titulo": "Apuntar comida en el Diario",
         "descripcion": (
             "Apunta en el Diario de NutriAI lo que ha comido el usuario. Para cada alimento basta con el nombre "
-            "y los gramos: los macros salen de la base de NutriAI, de su despensa o de sus recetas (las recetas "
-            "van por raciones). Si el alimento no está, pasa sus valores por 100 g o sus macros totales. "
+            "y los gramos (o las unidades si va por unidades, p. ej. 2 huevos): los macros salen de su despensa, "
+            "de sus recetas (por raciones) o de la base de NutriAI. Si el alimento no está, pasa sus valores por "
+            "100 g o sus macros totales; se guarda en su despensa para la próxima vez. "
             "Si algo falla (alimento ambiguo, comida que no es del plan...) no se apunta nada y el error explica qué corregir."
         ),
         "esquema": {
@@ -262,6 +305,8 @@ HERRAMIENTAS = {
                             "nombre": {"type": "string", "description": "Alimento o receta, p. ej. 'Arroz blanco cocido', 'Pechuga de pollo a la plancha'."},
                             "gramos": {"type": "number", "exclusiveMinimum": 0, "description": "Gramos comidos (obligatorio salvo recetas o macros totales)."},
                             "raciones": {"type": "number", "exclusiveMinimum": 0, "description": "Solo recetas: raciones comidas (por defecto 1)."},
+                            "unidades": {"type": "number", "exclusiveMinimum": 0, "description": "Alimentos por unidad (huevo, cucharada, rebanada...): cuántas unidades."},
+                            "unidad": {"type": "string", "description": "Con macros totales y 'unidades': nombre de la unidad (p. ej. 'galleta') para guardarlo por unidad en la despensa."},
                             "comida": {"type": "string", "description": "Comida del plan para este alimento, si es distinta de la general."},
                             "calorias_100g": _NUM, "proteinas_100g": _NUM, "carbohidratos_100g": _NUM, "grasas_100g": _NUM,
                             "calorias": {**_NUM, "description": "Macros totales de lo comido (en lugar de buscarlo)."},
@@ -287,7 +332,7 @@ HERRAMIENTAS = {
     "buscar_alimento": {
         "funcion": buscar_alimento,
         "titulo": "Buscar alimento",
-        "descripcion": "Busca alimentos en NutriAI (recetas y despensa del usuario y base común) con sus calorías y macros por 100 g o por ración. Sin texto, lista sus recetas.",
+        "descripcion": "Busca alimentos en NutriAI: la despensa del usuario (lo que ya ha comido, por 100 g o por unidad), sus recetas (por ración) y una base común. Sin texto, lista sus recetas.",
         "esquema": {"type": "object", "properties": {"texto": {"type": "string", "description": "Palabras del alimento, en español o inglés."}}},
         "anotaciones": {"readOnlyHint": True, "openWorldHint": False},
     },
