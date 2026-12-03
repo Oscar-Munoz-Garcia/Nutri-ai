@@ -7,8 +7,8 @@ COLUMNAS_NUEVAS = {
     # DEFAULT 1: los usuarios que ya existían no tienen que rellenar el cuestionario de alta
     "perfil": {"apellidos": "VARCHAR DEFAULT ''", "objetivo": "VARCHAR DEFAULT 'mantenimiento'", "registro_completo": "INTEGER DEFAULT 1",
                "dias_libres_semana": "INTEGER DEFAULT 1", "peso_objetivo_kg": "FLOAT", "pasos_diarios": "INTEGER"},
-    "planes_nutricion": {"comidas": "TEXT", "modo": "VARCHAR"},
-    "registros_consumo": {"comida": "VARCHAR", "gramos": "FLOAT", "unidad": "VARCHAR", "cantidad": "FLOAT"},
+    "planes_nutricion": {"comidas": "TEXT", "modo": "VARCHAR", "pasos_diarios": "INTEGER"},
+    "registros_consumo": {"comida": "VARCHAR", "gramos": "FLOAT", "unidad": "VARCHAR", "cantidad": "FLOAT", "ingredientes": "TEXT"},
     # Despensa con raciones por unidad (1 huevo, 1 cucharada...)
     "pantry": {"fecha_registro": "VARCHAR", "unidad": "VARCHAR", "gramos_unidad": "FLOAT", "calorias_unidad": "FLOAT",
                "proteinas_unidad": "FLOAT", "carbohidratos_unidad": "FLOAT", "grasas_unidad": "FLOAT"},

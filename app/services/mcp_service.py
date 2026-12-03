@@ -128,7 +128,15 @@ def _elegir_alimento(usuario_id: int, nombre: str):
     raise ErrorHerramienta(f"'{nombre}' es ambiguo. Usa el nombre exacto de una de estas opciones: {opciones}.")
 
 
+def _escalar_ingrediente(i, f: float):
+    return i.model_copy(update={
+        "cantidad_gramos": round((i.cantidad_gramos or 0) * f, 1),
+        "cantidad": round(i.cantidad * f, 2) if i.cantidad else None,
+        **{c: round(getattr(i, c) * f, 1) for c in ("calorias", "proteinas", "carbohidratos", "grasas")}})
+
+
 def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroConsumo:
+    ingredientes = None
     nombre = str(item.get("nombre") or "").strip()
     if not nombre:
         raise ErrorHerramienta("Cada alimento necesita un 'nombre'.")
@@ -172,6 +180,9 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
                 nombre = f"{nombre} · {raciones:g} raciones"
             kcal, prot, carb, gras = (alimento.calorias_100g * raciones, alimento.proteinas_100g * raciones,
                                       alimento.carbohidratos_100g * raciones, alimento.grasas_100g * raciones)
+            if alimento.ingredientes:
+                # Se guardan sus ingredientes para poder cambiarlos solo ese día
+                ingredientes = [_escalar_ingrediente(i, raciones) for i in alimento.ingredientes]
         elif alimento.unidad and (unidades is not None or raciones is not None or gramos is None):
             # Alimento por unidades (1 huevo es 1 huevo, pese lo que pese)
             unidades = unidades or raciones
@@ -199,7 +210,8 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
     return RegistroConsumo(nombre=nombre[:120], calorias=round(kcal, 1), proteinas=round(prot, 1),
                            carbohidratos=round(carb, 1), grasas=round(gras, 1), comida=comida,
                            gramos=round(gramos, 1) if gramos else None, unidad=unidad,
-                           cantidad=round(unidades, 2) if unidad and unidades else None, origen=origen)
+                           cantidad=round(unidades, 2) if unidad and unidades else None, origen=origen,
+                           ingredientes=ingredientes)
 
 
 def _totales(resumen) -> dict:
@@ -218,6 +230,9 @@ def _registro(r: RegistroConsumo) -> dict:
              "proteinas": r.proteinas, "carbohidratos": r.carbohidratos, "grasas": r.grasas}
     if r.unidad:
         datos.update(unidad=r.unidad, unidades=r.cantidad)
+    if r.ingredientes:
+        datos["ingredientes"] = [{"nombre": i.nombre, "gramos": i.cantidad_gramos or None, "unidad": i.unidad,
+                                  "unidades": i.cantidad, "calorias": i.calorias} for i in r.ingredientes]
     return datos
 
 

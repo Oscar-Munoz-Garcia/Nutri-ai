@@ -1,5 +1,7 @@
+import json
 from datetime import date
 from typing import Optional
+from app.models.recipe import IngredienteReceta, sumar_ingredientes
 from app.models.daily import ObjetivosMacros, PlanAplicado, RegistroConsumo, ResumenDiario
 from app.db.session import SessionLocal
 from app.db.models import RegistroConsumoDB, PerfilDB
@@ -36,8 +38,24 @@ def establecer_objetivos(objetivos: ObjetivosMacros, usuario_id: int) -> Objetiv
         db.close()
 
 
+def _con_ingredientes(registro: RegistroConsumo) -> RegistroConsumo:
+    """Un plato con ingredientes vale lo que suman sus ingredientes (y pesa lo que pesan, si se sabe)."""
+    totales = sumar_ingredientes(registro.ingredientes)
+    if not totales:
+        return registro.model_copy(update={"ingredientes": registro.ingredientes or None})
+    gramos = sum(i.cantidad_gramos or 0 for i in registro.ingredientes)
+    return registro.model_copy(update={**totales, "gramos": round(gramos, 1) if gramos > 0 else registro.gramos})
+
+
+def _json_ingredientes(registro: RegistroConsumo) -> Optional[str]:
+    if not registro.ingredientes:
+        return None
+    return json.dumps([i.model_dump(exclude_none=True) for i in registro.ingredientes], ensure_ascii=False)
+
+
 def registrar_consumo(registro: RegistroConsumo, usuario_id: int, fecha: Optional[str] = None) -> RegistroConsumo:
     fecha_target = fecha or _fecha_hoy()
+    registro = _con_ingredientes(registro)
     db = SessionLocal()
     try:
         nuevo = RegistroConsumoDB(
@@ -51,7 +69,8 @@ def registrar_consumo(registro: RegistroConsumo, usuario_id: int, fecha: Optiona
             comida=(registro.comida or "").strip() or None,
             gramos=registro.gramos,
             unidad=(registro.unidad or "").strip() or None,
-            cantidad=registro.cantidad if (registro.unidad or "").strip() else None
+            cantidad=registro.cantidad if (registro.unidad or "").strip() else None,
+            ingredientes=_json_ingredientes(registro)
         )
         db.add(nuevo)
         db.commit()
@@ -74,22 +93,32 @@ def actualizar_registro_consumo(registro_id: int, datos: RegistroConsumo, usuari
         ).first()
         if not r:
             return None
+        datos = _con_ingredientes(datos)
         r.nombre = datos.nombre
         r.calorias, r.proteinas, r.carbohidratos, r.grasas = datos.calorias, datos.proteinas, datos.carbohidratos, datos.grasas
         r.comida = (datos.comida or "").strip() or None
         r.gramos = datos.gramos
         r.unidad = (datos.unidad or "").strip() or None
         r.cantidad = datos.cantidad if r.unidad else None
+        r.ingredientes = _json_ingredientes(datos)
         db.commit()
         return _a_registro(r)
     finally:
         db.close()
 
 
+def _leer_ingredientes(valor: Optional[str]):
+    try:
+        lista = json.loads(valor) if valor else None
+        return [IngredienteReceta(**i) for i in lista] if isinstance(lista, list) and lista else None
+    except (ValueError, TypeError):
+        return None
+
+
 def _a_registro(r: RegistroConsumoDB) -> RegistroConsumo:
     return RegistroConsumo(id=r.id, nombre=r.nombre, calorias=r.calorias, proteinas=r.proteinas,
                            carbohidratos=r.carbohidratos, grasas=r.grasas, comida=r.comida, gramos=r.gramos,
-                           unidad=r.unidad, cantidad=r.cantidad)
+                           unidad=r.unidad, cantidad=r.cantidad, ingredientes=_leer_ingredientes(r.ingredientes))
 
 
 def eliminar_registro_consumo(registro_id: int, usuario_id: int) -> bool:

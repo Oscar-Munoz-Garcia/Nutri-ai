@@ -15,6 +15,8 @@ class PlanEntrada(BaseModel):
     comidas: Optional[ListaComidas] = Field(default=None, description="Nombres de las comidas del día, en orden; null las deja como estaban")
     modo: Optional[Literal["manual_macros", "manual_calorias", "mifflin_st_jeor"]] = Field(
         default=None, description="Método de las metas; con mifflin_st_jeor se calculan con el perfil (peso, pasos, objetivo) y se recalculan al cambiarlo")
+    pasos_diarios: Optional[int] = Field(default=None, ge=0, le=100000,
+                                         description="Solo calculadora automática: pasos de los días con este plan; null usa los del perfil")
 
 
 class Plan(PlanEntrada):

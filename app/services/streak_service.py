@@ -52,6 +52,8 @@ def _dias_evaluados(db, usuario_id: int, desde: date, hasta: date):
             "calorias": round(t["calorias"], 1),
             "proteinas": round(t["proteinas"], 1),
             "plan": plan.nombre,
+            "meta_calorias": round(plan.calorias_objetivo, 1),
+            "meta_proteinas": round(plan.proteinas_objetivo, 1),
             "libre": f in libres,
             **evaluacion
         })

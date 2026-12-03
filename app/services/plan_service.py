@@ -125,11 +125,33 @@ def sincronizar_principal(db, perfil: PerfilDB, comidas: Optional[List[str]] = N
     _poner_comidas(principal, comidas)
 
 
+def _calculo_plan(db, usuario_id: int, pasos: Optional[int]):
+    """Metas de la calculadora automática con el perfil; los pasos del plan, si tiene, sustituyen a los del perfil."""
+    from app.services import profile_service  # import local: profile_service importa este módulo
+    perfil = db.query(PerfilDB).filter(PerfilDB.usuario_id == usuario_id).first() or PerfilDB(usuario_id=usuario_id)
+    for campo, defecto in (("edad", 24), ("peso_kg", 75.0), ("altura_cm", 178.0), ("genero", "hombre"),
+                           ("nivel_actividad", "moderado"), ("nombre", "Usuario")):
+        if getattr(perfil, campo) is None:
+            setattr(perfil, campo, defecto)
+    datos = profile_service._perfil_calculo(perfil)
+    if pasos is not None:
+        datos.pasos_diarios = pasos
+    return profile_service.calcular_automatico(datos)
+
+
 def recalcular_automaticos(db, usuario_id: int, objetivos) -> None:
-    """Los planes con la calculadora automática se recalculan cuando cambia el perfil (peso, pasos, objetivo...)."""
+    """Los planes con la calculadora automática se recalculan cuando cambia el perfil (peso, pasos, objetivo...).
+    Un plan con sus propios pasos (p. ej. los días de entreno andas menos) usa esos pasos."""
     for plan in db.query(PlanNutricionDB).filter(PlanNutricionDB.usuario_id == usuario_id,
                                                  PlanNutricionDB.modo == "mifflin_st_jeor").all():
-        _copiar_metas(objetivos, plan)
+        if plan.pasos_diarios is None:
+            _copiar_metas(objetivos, plan)
+            continue
+        _copiar_metas(_calculo_plan(db, usuario_id, plan.pasos_diarios).objetivos, plan)
+        if plan.es_principal:
+            perfil = db.query(PerfilDB).filter(PerfilDB.usuario_id == usuario_id).first()
+            if perfil:
+                _copiar_metas(plan, perfil)
 
 
 def _aplicar_modo(db, usuario_id: int, datos: PlanEntrada, plan: PlanNutricionDB) -> None:
@@ -138,13 +160,9 @@ def _aplicar_modo(db, usuario_id: int, datos: PlanEntrada, plan: PlanNutricionDB
     from app.services import profile_service  # import local: profile_service importa este módulo
     modo = datos.modo or (modo_de(plan) if plan.id else "manual_macros")
     plan.modo = modo
+    plan.pasos_diarios = datos.pasos_diarios if modo == "mifflin_st_jeor" else None
     if modo == "mifflin_st_jeor":
-        perfil = db.query(PerfilDB).filter(PerfilDB.usuario_id == usuario_id).first() or PerfilDB(usuario_id=usuario_id)
-        for campo, defecto in (("edad", 24), ("peso_kg", 75.0), ("altura_cm", 178.0), ("genero", "hombre"),
-                               ("nivel_actividad", "moderado"), ("nombre", "Usuario")):
-            if getattr(perfil, campo) is None:
-                setattr(perfil, campo, defecto)
-        _copiar_metas(profile_service.calcular_mifflin_st_jeor(profile_service._perfil_calculo(perfil)), plan)
+        _copiar_metas(_calculo_plan(db, usuario_id, datos.pasos_diarios).objetivos, plan)
     elif modo == "manual_calorias" and datos.modo:
         _copiar_metas(profile_service.reparto_calorias(datos.calorias_objetivo), plan)
     else:
@@ -159,7 +177,7 @@ def comidas_principal(db, usuario_id: int) -> List[str]:
 
 def _a_modelo(plan: PlanNutricionDB) -> Plan:
     return Plan(id=plan.id, nombre=plan.nombre, es_principal=bool(plan.es_principal), dias_semana=_dias(plan),
-                comidas=comidas_de(plan), modo=modo_de(plan), **{c: round(getattr(plan, c) or 0.0, 1) for c in CAMPOS_METAS})
+                comidas=comidas_de(plan), modo=modo_de(plan), pasos_diarios=plan.pasos_diarios, **{c: round(getattr(plan, c) or 0.0, 1) for c in CAMPOS_METAS})
 
 
 def _resumen(planes: List[PlanNutricionDB]) -> PlanesUsuario:

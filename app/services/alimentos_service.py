@@ -4,8 +4,9 @@ import json
 import unicodedata
 from typing import List
 
-from app.db.models import PantryDB, RecetaDB
+from app.db.models import PantryDB, RecetaDB, RegistroConsumoDB
 from app.db.session import SessionLocal
+from app.models.recipe import IngredienteReceta
 from app.models.food import AlimentoPor100g
 
 # nombre, nombre en inglés, kcal, proteínas, carbohidratos, grasas (por 100 g)
@@ -122,9 +123,19 @@ def _gramos_receta(receta: RecetaDB):
     return round(total, 1) if total > 0 else None
 
 
+def _ingredientes_receta(receta: RecetaDB):
+    """Ingredientes del plato con sus macros (los de platos antiguos, solo con nombre y gramos, no sirven para editarlo)."""
+    try:
+        lista = [IngredienteReceta(**i) for i in json.loads(receta.ingredientes or "[]")]
+    except (ValueError, TypeError):
+        return None
+    return lista if lista and all(i.con_macros() for i in lista) else None
+
+
 def _receta(r: RecetaDB) -> AlimentoPor100g:
     """Una receta se añade por raciones: sus totales son los de una ración (la receta entera)."""
     return AlimentoPor100g(nombre=r.nombre, origen="receta", receta_id=str(r.id), por_racion=True,
+                           ingredientes=_ingredientes_receta(r),
                            gramos_racion=_gramos_receta(r), calorias_100g=r.calorias_totales or 0.0,
                            proteinas_100g=r.proteinas_totales or 0.0, carbohidratos_100g=r.carbohidratos_totales or 0.0,
                            grasas_100g=r.grasas_totales or 0.0)
@@ -136,6 +147,27 @@ def listar_recetas(usuario_id: int) -> List[AlimentoPor100g]:
         return [_receta(r) for r in db.query(RecetaDB).filter(RecetaDB.usuario_id == usuario_id).order_by(RecetaDB.nombre).all()]
     finally:
         db.close()
+
+
+def recientes(usuario_id: int, limite: int = 40) -> List[AlimentoPor100g]:
+    """Alimentos de la despensa del más reciente al más antiguo: lo último que has apuntado (a mano o con Claude)."""
+    db = SessionLocal()
+    try:
+        items = db.query(PantryDB).filter(PantryDB.usuario_id == usuario_id).all()
+        ultimos = db.query(RegistroConsumoDB.nombre).filter(RegistroConsumoDB.usuario_id == usuario_id).order_by(
+            RegistroConsumoDB.id.desc()).limit(400).all()
+    finally:
+        db.close()
+    por_nombre = {_normalizar(p.nombre): p for p in items}
+    orden = []
+    # Primero en el orden en que se apuntaron (los platos no están en la despensa y no salen)
+    for (nombre,) in ultimos:
+        p = por_nombre.pop(_normalizar(nombre or ""), None)
+        if p:
+            orden.append(p)
+    # Luego el resto de la despensa (añadidos a mano o por Claude sin apuntarlos)
+    orden += sorted(por_nombre.values(), key=lambda p: (p.fecha_registro or "", p.nombre or ""), reverse=True)
+    return [_de_despensa(p) for p in orden[:limite]]
 
 
 def buscar_alimentos(consulta: str, usuario_id: int, limite: int = 12) -> List[AlimentoPor100g]:
