@@ -955,6 +955,21 @@
                 </form>
             </div>
 
+            <!-- CONECTAR CON CLAUDE: conector MCP para apuntar comidas hablando con Claude -->
+            <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-3">
+                <div class="pb-3 border-b border-panelBorder">
+                    <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">CONECTOR</span>
+                    <h3 class="font-display font-semibold text-base text-zinc-100">Conectar con Claude</h3>
+                </div>
+                <p class="text-zinc-400 text-xs leading-relaxed">Dile a Claude lo que has comido y lo apunta en tu Diario. En Claude ve a Ajustes → Conectores → Añadir conector personalizado y pega esta URL:</p>
+                <div class="flex gap-2">
+                    <code id="url-conector-claude" translate="no" class="flex-1 min-w-0 truncate bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded font-mono text-[11px]"></code>
+                    <button type="button" onclick="copiarUrlConector()" class="px-3 py-2 bg-canvas border border-panelBorder hover:border-matcha text-zinc-200 text-[10px] rounded font-mono uppercase">Copiar</button>
+                </div>
+                <p id="conector-copiado" class="text-matcha text-[10px] font-mono hidden">✅ URL copiada.</p>
+                <p id="conector-local" class="text-amber-400 text-[10px] font-mono leading-relaxed hidden">Estás abriendo la app en tu ordenador: Claude no puede llegar aquí. Ábrela con la dirección https del túnel y copia la URL desde allí.</p>
+            </div>
+
             <button onclick="cerrarSesion()" class="w-full py-2.5 bg-panel border border-panelBorder hover:border-zinc-400 text-zinc-200 font-semibold text-xs rounded-xl transition uppercase font-mono">
                 Cerrar sesión
             </button>
@@ -1132,6 +1147,24 @@
             }
             return res;
         };
+
+        // URL del servidor MCP para añadir NutriAI como conector en Claude
+        function pintarUrlConector() {
+            document.getElementById("url-conector-claude").innerText = `${location.origin}/mcp`;
+            const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) || location.protocol !== "https:";
+            document.getElementById("conector-local").classList.toggle("hidden", !local);
+        }
+
+        async function copiarUrlConector() {
+            try {
+                await navigator.clipboard.writeText(`${location.origin}/mcp`);
+                const ok = document.getElementById("conector-copiado");
+                ok.classList.remove("hidden");
+                setTimeout(() => ok.classList.add("hidden"), 2000);
+            } catch (e) {
+                console.warn("No se pudo copiar", e);
+            }
+        }
 
         function verificarSesion() {
             const token = localStorage.getItem("nutri_token");
@@ -1341,6 +1374,7 @@
             if (enCuenta) {
                 document.getElementById("datos-guardados").classList.add("hidden");
                 document.getElementById("cuenta-correo").innerText = localStorage.getItem("nutri_user") || "";
+                pintarUrlConector();
                 cargarPerfil();
             }
             if (secId === 'sec-versus') { cargarVersus(); cargarAmigos(); }

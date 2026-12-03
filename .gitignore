@@ -28,3 +28,6 @@ nutri_ai.db-journal
 
 # Caché de pytest
 .pytest_cache/
+
+# Clave secreta de los tokens generada en este ordenador
+jwt_secret.key

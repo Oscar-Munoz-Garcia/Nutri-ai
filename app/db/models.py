@@ -158,3 +158,38 @@ class DiaLibreDB(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False, index=True)
     fecha = Column(String, nullable=False)
+
+
+# --- Conector de Claude (OAuth 2.1 del servidor MCP) ---
+class OAuthClienteDB(Base):
+    """Cliente OAuth registrado dinámicamente (RFC 7591), p. ej. Claude al añadir el conector."""
+    __tablename__ = "oauth_clientes"
+
+    client_id = Column(String, primary_key=True)
+    nombre = Column(String, default="")
+    redirect_uris = Column(Text, nullable=False)  # JSON con la lista de URLs de vuelta
+    creado = Column(String)
+
+
+class OAuthCodigoDB(Base):
+    """Código de autorización de un solo uso (5 minutos) con su reto PKCE."""
+    __tablename__ = "oauth_codigos"
+
+    codigo_hash = Column(String, primary_key=True)
+    client_id = Column(String, nullable=False)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False, index=True)
+    redirect_uri = Column(Text, nullable=False)
+    code_challenge = Column(String, nullable=False)
+    scope = Column(String, default="")
+    caduca = Column(Integer, nullable=False)  # segundos desde 1970
+
+
+class OAuthRefreshDB(Base):
+    """Token de refresco del conector (se cambia por uno nuevo en cada uso)."""
+    __tablename__ = "oauth_refresh"
+
+    token_hash = Column(String, primary_key=True)
+    client_id = Column(String, nullable=False)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False, index=True)
+    scope = Column(String, default="")
+    caduca = Column(Integer, nullable=False)

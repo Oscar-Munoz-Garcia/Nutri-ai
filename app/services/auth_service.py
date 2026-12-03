@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.db.session import SessionLocal, get_db
-from app.db.models import UsuarioDB, PerfilDB, PesoHistorialDB, AmistadDB
+from app.db.models import UsuarioDB, PerfilDB, PesoHistorialDB, AmistadDB, OAuthCodigoDB, OAuthRefreshDB
 from app.models.auth import TokenResponse
 from app.core import security
 from app.core.config import settings
@@ -37,8 +37,8 @@ def _username_libre(db: Session, email: str) -> str:
     return candidato
 
 
-def login_google(credential: str) -> TokenResponse:
-    """Inicia sesión (o crea la cuenta) con Google y devuelve el JWT propio de la app."""
+def usuario_desde_google(credential: str) -> UsuarioDB:
+    """Valida el ID token de Google y devuelve el usuario con ese correo, creándolo si es nuevo."""
     if not settings.GOOGLE_CLIENT_ID:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="El inicio de sesión con Google no está configurado (falta GOOGLE_CLIENT_ID).")
 
@@ -64,11 +64,19 @@ def login_google(credential: str) -> TokenResponse:
                 registro_completo=0
             ))
             db.commit()
-
-        token = security.create_access_token({"sub": str(user.id), "username": user.username})
-        return TokenResponse(access_token=token, username=user.username, registro_completo=registro_completo(user))
+        db.refresh(user)
+        _ = user.perfil  # cargado antes de cerrar la sesión
+        db.expunge(user)
+        return user
     finally:
         db.close()
+
+
+def login_google(credential: str) -> TokenResponse:
+    """Inicia sesión (o crea la cuenta) con Google y devuelve el JWT propio de la app."""
+    user = usuario_desde_google(credential)
+    token = security.create_access_token({"sub": str(user.id), "username": user.username})
+    return TokenResponse(access_token=token, username=user.username, registro_completo=registro_completo(user))
 
 
 def eliminar_cuenta(usuario_id: int) -> None:
@@ -83,6 +91,9 @@ def eliminar_cuenta(usuario_id: int) -> None:
         db.query(AmistadDB).filter(
             (AmistadDB.solicitante_id == usuario_id) | (AmistadDB.destinatario_id == usuario_id)
         ).delete()
+        # Accesos del conector de Claude
+        db.query(OAuthCodigoDB).filter(OAuthCodigoDB.usuario_id == usuario_id).delete()
+        db.query(OAuthRefreshDB).filter(OAuthRefreshDB.usuario_id == usuario_id).delete()
         db.delete(user)
         db.commit()
     finally:
