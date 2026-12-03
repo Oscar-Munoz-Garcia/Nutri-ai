@@ -25,6 +25,8 @@
 
     <!-- Idioma (español / inglés): traduce la interfaz al vuelo, ver /static/i18n.js -->
     <script src="/static/i18n.js"></script>
+    <!-- Iconos SVG (sustituyen a los emojis), ver /static/iconos.js -->
+    <script src="/static/iconos.js"></script>
 
     <!-- Tipografía: Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -193,7 +195,7 @@
     <div id="modal-registro" class="hidden fixed inset-0 bg-zinc-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
         <div id="registro-bienvenida" class="relative bg-panel border border-panelBorder rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl my-auto text-center">
             <span data-selector-idioma class="absolute top-3 right-3"></span>
-            <div class="text-4xl">👋</div>
+            <div class="text-4xl text-matcha flex justify-center"><i data-ico="saludo"></i></div>
             <div class="space-y-1">
                 <span class="font-mono text-[9px] text-matcha uppercase tracking-widest block">PRIMERA VEZ EN NUTRIAI</span>
                 <h2 id="bienvenida-titulo" class="font-display text-xl font-bold text-zinc-100">¡Hola! Es tu primera vez aquí</h2>
@@ -334,13 +336,13 @@
                 <!-- SELECTOR DE DÍA: hoy, ayer o cualquier fecha pasada (aunque sea de hace años) -->
                 <div class="space-y-2">
                     <div class="flex items-center gap-2 font-mono">
-                        <button type="button" onclick="moverDiaDiario(-1)" title="Día anterior" aria-label="Día anterior" class="shrink-0 w-9 h-9 rounded-lg border border-panelBorder text-zinc-300 hover:border-matcha hover:text-matcha transition">◀</button>
+                        <button type="button" onclick="moverDiaDiario(-1)" title="Día anterior" aria-label="Día anterior" class="shrink-0 w-9 h-9 rounded-lg border border-panelBorder text-zinc-300 hover:border-matcha hover:text-matcha transition flex items-center justify-center"><i data-ico="anterior"></i></button>
                         <div class="campo-fecha relative flex items-center cursor-pointer flex-1 min-w-0 h-9 bg-canvas border border-panelBorder text-zinc-200 px-3 rounded-lg text-xs focus:outline-none focus:border-matcha"><span data-fecha-de="diario-fecha" class="pointer-events-none">dd/mm/aaaa</span><input type="date" id="diario-fecha" onchange="irADiaDiario(this.value)" title="Elige un día para consultarlo o registrar comidas" onclick="abrirSelectorFecha(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"></div>
-                        <button type="button" id="btnDiaSiguiente" onclick="moverDiaDiario(1)" title="Día siguiente" aria-label="Día siguiente" class="shrink-0 w-9 h-9 rounded-lg border border-panelBorder text-zinc-300 hover:border-matcha hover:text-matcha transition disabled:opacity-30 disabled:pointer-events-none">▶</button>
+                        <button type="button" id="btnDiaSiguiente" onclick="moverDiaDiario(1)" title="Día siguiente" aria-label="Día siguiente" class="shrink-0 w-9 h-9 rounded-lg border border-panelBorder text-zinc-300 hover:border-matcha hover:text-matcha transition disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center"><i data-ico="siguiente"></i></button>
                         <button type="button" id="btnVolverHoy" onclick="irADiaDiario(null)" class="hidden shrink-0 h-9 px-3 rounded-lg bg-amberAccent text-canvas text-[10px] font-bold uppercase">Hoy</button>
                     </div>
                     <div id="diario-otro-dia" class="hidden px-3 py-2 rounded-lg border border-amberAccent/60 bg-amberAccent/10 font-mono text-[11px] text-amberAccent">
-                        <span>📅 Estás viendo otro día:</span> <strong id="txt-diario-fecha-larga" translate="no"></strong><br>
+                        <i data-ico="calendario"></i> <span>Estás viendo otro día:</span> <strong id="txt-diario-fecha-larga" translate="no"></strong><br>
                         <span class="text-[10px] text-zinc-400">Lo que añadas se guardará en ese día.</span>
                     </div>
                 </div>
@@ -350,14 +352,14 @@
                         <span class="font-mono text-[10px] text-zinc-500 uppercase tracking-widest block">TELEMETRÍA DIARIA</span>
                         <h2 class="font-display font-semibold text-xl text-zinc-100">Energía & Macros</h2>
                         <span class="font-mono text-[10px] text-zinc-400 block mt-0.5"><span id="lbl-plan-dia">Plan de hoy:</span> <strong id="txt-plan-hoy" translate="no" class="text-matcha font-semibold">—</strong></span>
-                        <span id="txt-dia-libre-hoy" class="font-mono text-[10px] text-amberAccent block mt-0.5 hidden">🍽 Hoy es día libre: no cuenta para tus metas ni tu racha</span>
+                        <span id="txt-dia-libre-hoy" class="font-mono text-[10px] text-amberAccent block mt-0.5 hidden"><i data-ico="cubiertos"></i> <span>Hoy es día libre: no cuenta para tus metas ni tu racha</span></span>
                     </div>
                     <div class="flex flex-col items-end gap-1.5">
                         <button onclick="toggleModalObjetivos()" title="Cambiar el plan de un día" class="font-mono text-[10px] text-matcha border border-matcha/30 hover:border-matcha px-2.5 py-1 rounded transition uppercase">
-                            ⚙ Plan
+                            <i data-ico="ajustes"></i> Plan
                         </button>
                         <button id="btnDiaLibreHoy" onclick="alternarDiaLibre(fechaDiario(), !diaLibreHoy)" title="Comes fuera: este día no cuenta para tus metas" class="font-mono text-[10px] text-zinc-400 border border-panelBorder hover:border-amberAccent hover:text-amberAccent px-2.5 py-1 rounded transition uppercase">
-                            🍽 Día libre
+                            <i data-ico="cubiertos"></i> Día libre
                         </button>
                     </div>
                 </div>
@@ -425,7 +427,7 @@
             <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-3">
                 <div class="flex justify-between items-center pb-2 border-b border-panelBorder">
                     <h3 class="font-display font-semibold text-sm text-zinc-200 uppercase tracking-wider">Historial del Día</h3>
-                    <button onclick="cargarResumenDiario()" class="font-mono text-[10px] text-matcha">🔄 Actualizar</button>
+                    <button onclick="cargarResumenDiario()" class="font-mono text-[10px] text-matcha"><i data-ico="actualizar"></i> Actualizar</button>
                 </div>
                 <div id="registrosList" class="space-y-2">
                     <p class="font-mono text-[11px] text-center text-zinc-500 py-3">Sin consumos registrados este día.</p>
@@ -448,7 +450,7 @@
                         <div class="campo-fecha relative flex items-center cursor-pointer w-full bg-canvas border border-panelBorder rounded-xl px-3 py-2 font-mono text-xs text-zinc-200"><span data-fecha-de="exportHasta" class="pointer-events-none">dd/mm/aaaa</span><input type="date" id="exportHasta" onclick="abrirSelectorFecha(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"></div>
                     </label>
                     <button onclick="descargarExcel()" id="btnExportExcel" class="py-2 px-4 bg-matcha hover:bg-lime-400 text-black font-mono font-semibold text-xs rounded-xl transition uppercase">
-                        ⬇ Descargar Excel
+                        <i data-ico="descargar"></i> Descargar Excel
                     </button>
                 </div>
                 <p id="reporteStatus" class="font-mono text-[11px] text-center text-zinc-500 hidden"></p>
@@ -510,7 +512,7 @@
                     <p class="font-mono text-[11px] text-center text-zinc-500 py-3">Cargando recetas...</p>
                 </div>
                 <button type="button" id="btnGenerarCompra" onclick="generarListaCompra()" class="w-full py-2.5 bg-matcha hover:opacity-90 text-black font-mono font-semibold text-xs rounded-xl transition uppercase">
-                    🛒 Generar lista de la compra
+                    <i data-ico="carrito"></i> Generar lista de la compra
                 </button>
                 <div id="compraResultado" class="hidden space-y-2"></div>
             </div>
@@ -528,7 +530,7 @@
                     </div>
                     <button type="button" onclick="abrirFormPlan()" class="font-mono text-[10px] text-matcha border border-matcha/30 hover:border-matcha px-2.5 py-1 rounded transition uppercase">+ Nuevo plan</button>
                 </div>
-                <p class="font-mono text-[10px] text-zinc-500 leading-relaxed">Crea tantos planes como quieras, por ejemplo uno para los días de entrenamiento y otro para los de descanso, y elige cuál toca cada día de la semana. Cada plan tiene su método: macros exactos, calorías totales o la calculadora automática con tu perfil (peso, pasos y objetivo). Desde el Diario (⚙ Plan) puedes cambiar el de un día concreto.</p>
+                <p class="font-mono text-[10px] text-zinc-500 leading-relaxed">Crea tantos planes como quieras, por ejemplo uno para los días de entrenamiento y otro para los de descanso, y elige cuál toca cada día de la semana. Cada plan tiene su método: macros exactos, calorías totales o la calculadora automática con tu perfil (peso, pasos y objetivo). Desde el Diario (Plan) puedes cambiar el de un día concreto.</p>
 
                 <div id="planes-lista" class="space-y-2 font-mono text-xs"></div>
 
@@ -542,9 +544,9 @@
                     <div>
                         <label class="text-zinc-400 block mb-1 text-[10px]">Método de objetivos</label>
                         <select id="plan-modo" onchange="actualizarModoVisibilidad()" class="w-full bg-panel border border-panelBorder text-matcha font-semibold px-3 py-2.5 rounded focus:outline-none focus:border-matcha uppercase text-[11px]">
-                            <option value="manual_macros">⚙️ Macros Exactos (Personalizado)</option>
-                            <option value="manual_calorias">🔥 Calorías Totales (Reparto automático)</option>
-                            <option value="mifflin_st_jeor">🧮 Calculadora Automática (Mifflin-St Jeor)</option>
+                            <option value="manual_macros">Macros Exactos (Personalizado)</option>
+                            <option value="manual_calorias">Calorías Totales (Reparto automático)</option>
+                            <option value="mifflin_st_jeor">Calculadora Automática (Mifflin-St Jeor)</option>
                         </select>
                     </div>
 
@@ -638,7 +640,7 @@
                             <option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option>
                         </select>
                     </label>
-                    <p id="dias-libres-estado" class="text-matcha text-[10px] hidden">✅ Guardado</p>
+                    <p id="dias-libres-estado" class="text-matcha text-[10px] hidden"><i data-ico="ok"></i> Guardado</p>
                 </div>
             </div>
 
@@ -812,7 +814,7 @@
                         <p class="text-zinc-500 text-[10px] leading-relaxed">Los planes con la calculadora automática se recalculan con tu peso, tu actividad, tus pasos y tu objetivo: perder grasa resta 400 kcal y ganar músculo suma 300.</p>
                     </div>
 
-                    <p id="datos-guardados" class="text-matcha text-[10px] hidden">✅ Datos guardados.</p>
+                    <p id="datos-guardados" class="text-matcha text-[10px] hidden"><i data-ico="ok"></i> Datos guardados.</p>
                     <button type="submit" id="btnGuardarDatos" class="w-full py-2.5 bg-matcha hover:bg-lime-400 text-black font-semibold text-xs rounded transition uppercase">
                         Guardar datos
                     </button>
@@ -830,7 +832,7 @@
                     <code id="url-conector-claude" translate="no" class="flex-1 min-w-0 truncate bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded font-mono text-[11px]"></code>
                     <button type="button" onclick="copiarUrlConector()" class="px-3 py-2 bg-canvas border border-panelBorder hover:border-matcha text-zinc-200 text-[10px] rounded font-mono uppercase">Copiar</button>
                 </div>
-                <p id="conector-copiado" class="text-matcha text-[10px] font-mono hidden">✅ URL copiada.</p>
+                <p id="conector-copiado" class="text-matcha text-[10px] font-mono hidden"><i data-ico="ok"></i> URL copiada.</p>
                 <p id="conector-local" class="text-amber-400 text-[10px] font-mono leading-relaxed hidden">Estás abriendo la app en tu ordenador: Claude no puede llegar aquí. Ábrela con la dirección https del túnel y copia la URL desde allí.</p>
             </div>
 
@@ -841,7 +843,7 @@
             <!-- ZONA DE PELIGRO: ELIMINAR CUENTA -->
             <div class="bg-rose-500/5 p-5 rounded-2xl border-2 border-rose-500/60 space-y-3">
                 <div>
-                    <span class="font-mono text-[9px] text-rose-400 uppercase tracking-widest block">⚠️ ZONA DE PELIGRO</span>
+                    <span class="font-mono text-[9px] text-rose-400 uppercase tracking-widest block"><i data-ico="aviso"></i> ZONA DE PELIGRO</span>
                     <h3 class="font-display font-semibold text-base text-zinc-100">Eliminar cuenta</h3>
                     <p class="text-zinc-300 text-xs font-mono mt-1 leading-relaxed">Este botón elimina tu cuenta. Se borran para siempre tu perfil, diario, despensa, recetas, pesajes y amistades. No se puede deshacer.</p>
                 </div>
@@ -859,21 +861,21 @@
         <div class="bg-panel border border-panelBorder p-6 rounded-2xl max-w-sm w-full space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-panelBorder pb-3">
                 <h3 class="font-display font-bold text-base text-zinc-100">Plan de cada día</h3>
-                <button onclick="toggleModalObjetivos()" class="font-mono text-zinc-400 hover:text-zinc-100">✕</button>
+                <button onclick="toggleModalObjetivos()" class="font-mono text-zinc-400 hover:text-zinc-100 text-lg" aria-label="Cerrar"><i data-ico="cerrar"></i></button>
             </div>
 
             <!-- Calendario semanal: cambiar el plan de un día concreto sin tocar la semana tipo -->
             <div class="space-y-2 font-mono text-xs">
                 <div class="flex justify-between items-center">
-                    <button type="button" onclick="moverSemanaPlanes(-1)" title="Semana anterior" class="px-2 py-1 text-zinc-400 hover:text-matcha">◀</button>
+                    <button type="button" onclick="moverSemanaPlanes(-1)" title="Semana anterior" class="px-2 py-1 text-zinc-400 hover:text-matcha"><i data-ico="anterior"></i></button>
                     <span id="semana-planes-rango" translate="no" class="text-[10px] text-zinc-300 uppercase tracking-wider"></span>
-                    <button type="button" onclick="moverSemanaPlanes(1)" title="Semana siguiente" class="px-2 py-1 text-zinc-400 hover:text-matcha">▶</button>
+                    <button type="button" onclick="moverSemanaPlanes(1)" title="Semana siguiente" class="px-2 py-1 text-zinc-400 hover:text-matcha"><i data-ico="siguiente"></i></button>
                 </div>
                 <div id="semana-planes-lista" class="space-y-1.5"></div>
                 <p class="text-[10px] text-zinc-500 leading-relaxed">Elige otro plan solo para ese día. La semana tipo se cambia en Planes.</p>
-                <p class="text-[10px] text-zinc-500 leading-relaxed">🍽 marca un día libre (comida fuera): no cuenta para tus metas ni rompe la racha. <span id="txt-dias-libres-semana" class="text-amberAccent"></span></p>
+                <p class="text-[10px] text-zinc-500 leading-relaxed"><i data-ico="cubiertos"></i> <span>marca un día libre (comida fuera): no cuenta para tus metas ni rompe la racha.</span> <span id="txt-dias-libres-semana" class="text-amberAccent"></span></p>
                 <button type="button" onclick="toggleModalObjetivos(); cambiarPestana('sec-perfil'); document.getElementById('bloque-planes')?.scrollIntoView({ behavior: 'smooth' });" class="w-full py-1.5 border border-matcha/30 hover:border-matcha text-matcha rounded uppercase text-[10px]">
-                    Gestionar planes →
+                    Gestionar planes <i data-ico="flecha-der"></i>
                 </button>
             </div>
 
@@ -1277,10 +1279,10 @@
                         <select translate="no" onchange="cambiarPlanDia('${d.fecha}', this.value)" class="flex-1 min-w-0 bg-canvas border ${d.cambiado ? "border-amberAccent text-amberAccent" : "border-panelBorder text-zinc-200"} px-2 py-1.5 rounded text-[11px] focus:outline-none focus:border-matcha">
                             ${opcionesPlanes(d.plan_id)}
                         </select>
-                        ${d.cambiado ? `<button type="button" onclick="cambiarPlanDia('${d.fecha}', null)" title="Volver al plan de la semana" class="text-amberAccent hover:text-matcha text-[11px]">↺</button>` : `<span class="w-3"></span>`}
+                        ${d.cambiado ? `<button type="button" onclick="cambiarPlanDia('${d.fecha}', null)" title="Volver al plan de la semana" class="text-amberAccent hover:text-matcha text-[11px]">${ico("deshacer")}</button>` : `<span class="w-3"></span>`}
                         ${libres.fechas.includes(d.fecha)
-                            ? `<button type="button" onclick="alternarDiaLibre('${d.fecha}', false)" title="Quitar día libre" class="px-1.5 py-1 rounded border border-amberAccent text-[11px]">🍽</button>`
-                            : `<button type="button" onclick="alternarDiaLibre('${d.fecha}', true)" title="Marcar como día libre" class="px-1.5 py-1 rounded border border-panelBorder text-[11px] opacity-40 hover:opacity-100">🍽</button>`}
+                            ? `<button type="button" onclick="alternarDiaLibre('${d.fecha}', false)" title="Quitar día libre" class="px-1.5 py-1 rounded border border-amberAccent text-[11px]">${ico("cubiertos")}</button>`
+                            : `<button type="button" onclick="alternarDiaLibre('${d.fecha}', true)" title="Marcar como día libre" class="px-1.5 py-1 rounded border border-panelBorder text-[11px] opacity-40 hover:opacity-100">${ico("cubiertos")}</button>`}
                     </div>`;
                 }).join("");
             } catch (e) {
@@ -1314,7 +1316,7 @@
             });
             if (!res.ok) {
                 const err = await res.json().catch(() => ({}));
-                alert(`⚠ ${err.detail || "No se pudo cambiar el día libre."}`);
+                alert(`${err.detail || "No se pudo cambiar el día libre."}`);
                 return;
             }
             if (!document.getElementById("modalObjetivos").classList.contains("hidden")) cargarSemanaPlanes();
@@ -1325,7 +1327,7 @@
             diaLibreHoy = libre;
             document.getElementById("txt-dia-libre-hoy").classList.toggle("hidden", !libre);
             const btn = document.getElementById("btnDiaLibreHoy");
-            btn.innerText = libre ? "🍽 Quitar día libre" : "🍽 Día libre";
+            conIcono(btn, "cubiertos", libre ? "Quitar día libre" : "Día libre");
             btn.classList.toggle("border-amberAccent", libre);
             btn.classList.toggle("text-amberAccent", libre);
         }
@@ -1354,12 +1356,12 @@
                             <span class="text-[9px] text-zinc-400 border border-panelBorder px-1.5 py-0.5 rounded uppercase whitespace-nowrap">${NOMBRE_MODO[p.modo] || NOMBRE_MODO.manual_macros}</span>
                         </div>
                         <span class="text-[10px] text-zinc-400">${Math.round(p.calorias_objetivo)} kcal · P ${p.proteinas_objetivo}g · C ${p.carbohidratos_objetivo}g · G ${p.grasas_objetivo}g</span>
-                        ${p.modo === "mifflin_st_jeor" && p.pasos_diarios != null ? `<span class="block text-[10px] text-zinc-500">👣 <span translate="no">${p.pasos_diarios.toLocaleString("es-ES")}</span> <span>pasos en estos días</span></span>` : ""}
-                        <span class="block text-[10px] text-zinc-500 truncate">🍽 ${p.comidas.length} · ${p.comidas.map(c => `<span>${escaparHtml(c)}</span>`).join(", ")}</span>
+                        ${p.modo === "mifflin_st_jeor" && p.pasos_diarios != null ? `<span class="block text-[10px] text-zinc-500">${ico("pasos")} <span translate="no">${p.pasos_diarios.toLocaleString("es-ES")}</span> <span>pasos en estos días</span></span>` : ""}
+                        <span class="block text-[10px] text-zinc-500 truncate">${ico("cubiertos")} ${p.comidas.length} · ${p.comidas.map(c => `<span>${escaparHtml(c)}</span>`).join(", ")}</span>
                     </div>
                     <div class="flex gap-2 shrink-0">
-                        <button type="button" onclick="abrirFormPlan(${p.id})" title="Editar plan" class="text-zinc-400 hover:text-matcha">✎</button>
-                        ${p.es_principal ? "" : `<button type="button" onclick="eliminarPlan(${p.id})" title="Eliminar plan" class="text-zinc-400 hover:text-rose-400">🗑</button>`}
+                        <button type="button" onclick="abrirFormPlan(${p.id})" title="Editar plan" class="text-zinc-400 hover:text-matcha">${ico("editar")}</button>
+                        ${p.es_principal ? "" : `<button type="button" onclick="eliminarPlan(${p.id})" title="Eliminar plan" class="text-zinc-400 hover:text-rose-400">${ico("papelera")}</button>`}
                     </div>
                 </div>`).join("");
 
@@ -1382,7 +1384,7 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ semana })
             });
-            estado.innerText = res.ok ? "✅ Semana tipo guardada" : "❌ No se pudo guardar la semana";
+            conIcono(estado, res.ok ? "ok" : "error", res.ok ? "Semana tipo guardada" : "No se pudo guardar la semana");
             estado.classList.remove("hidden");
             setTimeout(() => estado.classList.add("hidden"), 2500);
             if (res.ok) {
@@ -1541,7 +1543,7 @@
                 body: JSON.stringify({ dias_libres_semana: parseInt(valor) })
             });
             const estado = document.getElementById("dias-libres-estado");
-            estado.innerText = res.ok ? "✅ Guardado" : "❌ No se pudo guardar";
+            conIcono(estado, res.ok ? "ok" : "error", res.ok ? "Guardado" : "No se pudo guardar");
             estado.classList.remove("hidden");
             setTimeout(() => estado.classList.add("hidden"), 2000);
         }
@@ -1623,9 +1625,9 @@
             }
             document.getElementById("lbl-plan-dia").innerText = enHoy ? "Plan de hoy:" : "Plan de ese día:";
             document.getElementById("lbl-plan-modal").innerText = enHoy ? "Plan de hoy:" : "Plan de ese día:";
-            document.getElementById("txt-dia-libre-hoy").innerText = enHoy
-                ? "🍽 Hoy es día libre: no cuenta para tus metas ni tu racha"
-                : "🍽 Ese día fue libre: no cuenta para tus metas ni tu racha";
+            conIcono(document.getElementById("txt-dia-libre-hoy"), "cubiertos", enHoy
+                ? "Hoy es día libre: no cuenta para tus metas ni tu racha"
+                : "Ese día fue libre: no cuenta para tus metas ni tu racha");
         }
 
         window.addEventListener("nutri:idioma", () => pintarDiaDiario());
@@ -1700,7 +1702,7 @@
                         <span class="text-zinc-500 text-[9px]">${r.calorias} kcal · P: ${r.proteinas}g · C: ${r.carbohidratos}g · G: ${r.grasas}g</span>
                     </div>
                     <button onclick="eliminarConsumoDiario(${r.id})" class="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition" title="Eliminar registro">
-                        🗑️
+                        ${ico("papelera")}
                     </button>
                 </div>
             `).join("");
@@ -1749,9 +1751,9 @@
             const meta = parseFloat(document.getElementById("prof-peso-objetivo").value);
             if (isNaN(actual) || isNaN(meta)) { aviso.classList.add("hidden"); return; }
             const dif = Math.round((meta - actual) * 10) / 10;
-            aviso.innerText = dif === 0 ? "🎯 Estás en tu peso objetivo."
-                : dif < 0 ? `🎯 Te faltan ${Math.abs(dif)} kg por perder para llegar a ${meta} kg.`
-                : `🎯 Te faltan ${dif} kg por ganar para llegar a ${meta} kg.`;
+            conIcono(aviso, "diana", dif === 0 ? "Estás en tu peso objetivo."
+                : dif < 0 ? `Te faltan ${Math.abs(dif)} kg por perder para llegar a ${meta} kg.`
+                : `Te faltan ${dif} kg por ganar para llegar a ${meta} kg.`);
             aviso.classList.remove("hidden");
         }
 
@@ -1773,7 +1775,7 @@
 
         function avisoExactos(texto) {
             const aviso = document.getElementById("aviso-kcal-exactas");
-            aviso.textContent = texto || "";
+            if (texto) conIcono(aviso, "aviso", texto); else aviso.textContent = "";
             aviso.classList.toggle("hidden", !texto);
         }
 
@@ -1823,12 +1825,12 @@
             if (auto === "kcal") {
                 const kcal = Math.round(kcalDeMacros(v));
                 document.getElementById(CAMPOS_EXACTOS.kcal).value = kcal;
-                if (!isNaN(v.kcal) && Math.round(v.kcal) !== kcal) avisoExactos(`⚠️ Las calorías pasan de ${Math.round(v.kcal)} a ${kcal} kcal.`);
+                if (!isNaN(v.kcal) && Math.round(v.kcal) !== kcal) avisoExactos(`Las calorías pasan de ${Math.round(v.kcal)} a ${kcal} kcal.`);
                 return;
             }
             const resto = v.kcal - ["prot", "carb", "gras"].filter(k => k !== auto).reduce((s, k) => s + v[k] * KCAL_POR_G[k], 0);
             document.getElementById(CAMPOS_EXACTOS[auto]).value = Math.max(0, redondear1(resto / KCAL_POR_G[auto]));
-            if (resto < 0) avisoExactos(`⚠️ Los otros macros ya superan esas calorías: ${NOMBRE_MACRO[auto]} en 0 g.`);
+            if (resto < 0) avisoExactos(`Los otros macros ya superan esas calorías: ${NOMBRE_MACRO[auto]} en 0 g.`);
         }
 
         // Modo %: se ponen las kcal y el % de cada macro; los gramos se calculan solos
@@ -1862,7 +1864,7 @@
             if (!otros.some(isNaN)) {
                 const resto = 100 - otros[0] - otros[1];
                 document.getElementById(`prof-pct-${auto}`).value = Math.max(0, resto);
-                if (resto < 0) avisoExactos("⚠️ Los porcentajes pasan del 100 %.");
+                if (resto < 0) avisoExactos("Los porcentajes pasan del 100 %.");
             }
             pintarAutoExacto();
             gramosDesdePorcentajes();
@@ -1904,7 +1906,7 @@
             });
 
             btn.disabled = false;
-            if (!res.ok) { alert("❌ No se pudo guardar el perfil."); return false; }
+            if (!res.ok) { alert("No se pudo guardar el perfil."); return false; }
             cargarPerfil();
             cargarPlanes();
             cargarResumenDiario();
@@ -2054,7 +2056,7 @@
                     <div class="flex justify-between items-center bg-canvas border border-panelBorder px-3 py-1.5 rounded-xl">
                         <span class="text-zinc-400" translate="no">${formatoFecha(p.fecha)}</span>
                         <span class="text-zinc-200 font-semibold">${p.peso_kg} kg</span>
-                        <button onclick="eliminarPeso(${p.id})" class="text-zinc-500 hover:text-rose-400">✕</button>
+                        <button onclick="eliminarPeso(${p.id})" class="text-zinc-500 hover:text-rose-400" aria-label="Eliminar">${ico("cerrar")}</button>
                     </div>`).join("") || `<p class="text-zinc-500 text-[10px]">Aún no hay pesajes en las últimas 4 semanas.</p>`;
 
                 const ctx = document.getElementById("chartPeso").getContext("2d");
@@ -2102,7 +2104,7 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body)
             });
-            if (!res.ok) { alert("❌ No se pudo guardar el pesaje."); return; }
+            if (!res.ok) { alert("No se pudo guardar el pesaje."); return; }
             document.getElementById("peso-valor").value = "";
             document.getElementById("peso-fecha").value = "";
             refrescarCamposFecha();
@@ -2118,7 +2120,8 @@
             const el = document.getElementById(id);
             const colores = { ok: "text-matcha font-semibold", error: "text-rose-400", info: "text-amberAccent" };
             el.className = `font-mono text-[11px] text-center ${colores[tipo] || "text-zinc-500"}`;
-            el.innerText = texto;
+            const iconos = { ok: "ok", error: "error", info: "cargando" };
+            if (iconos[tipo]) conIcono(el, iconos[tipo], texto); else el.innerText = texto;
         }
 
         async function descargarExcel() {
@@ -2131,12 +2134,12 @@
             refrescarCamposFecha();
             const desde = inputDesde.value, hasta = inputHasta.value;
             if (desde > hasta) {
-                mostrarEstado("reporteStatus", "❌ La fecha de inicio no puede ser posterior a la de fin.", "error");
+                mostrarEstado("reporteStatus", "La fecha de inicio no puede ser posterior a la de fin.", "error");
                 return;
             }
             const btn = document.getElementById("btnExportExcel");
             btn.disabled = true;
-            mostrarEstado("reporteStatus", "⏳ Generando reporte...", "info");
+            mostrarEstado("reporteStatus", "Generando reporte...", "info");
             try {
                 const idioma = window.idiomaActual ? idiomaActual() : "es";
                 const res = await fetch(`${API_BASE}/exportar/excel?desde=${desde}&hasta=${hasta}&idioma=${idioma}`);
@@ -2151,9 +2154,9 @@
                 a.click();
                 a.remove();
                 URL.revokeObjectURL(url);
-                mostrarEstado("reporteStatus", `✅ Descargado ${nombre}`, "ok");
+                mostrarEstado("reporteStatus", `Descargado ${nombre}`, "ok");
             } catch (err) {
-                mostrarEstado("reporteStatus", `❌ ${err.message}`, "error");
+                mostrarEstado("reporteStatus", err.message, "error");
             } finally {
                 btn.disabled = false;
             }
@@ -2200,7 +2203,7 @@
                     </label>`;
                 }).join("");
             } catch (err) {
-                cont.innerHTML = `<p class="font-mono text-[11px] text-center text-rose-400 py-3">❌ ${escaparHtml(err.message)}</p>`;
+                cont.innerHTML = `<p class="font-mono text-[11px] text-center text-rose-400 py-3">${ico("error")} <span>${escaparHtml(err.message)}</span></p>`;
             }
         }
 
@@ -2227,7 +2230,7 @@
                 if (!res.ok) throw new Error(await leerError(res));
                 pintarListaCompra(await res.json());
             } catch (err) {
-                cont.innerHTML = `<p class="font-mono text-[11px] text-center text-rose-400">❌ ${escaparHtml(err.message)}</p>`;
+                cont.innerHTML = `<p class="font-mono text-[11px] text-center text-rose-400">${ico("error")} <span>${escaparHtml(err.message)}</span></p>`;
             } finally {
                 btn.disabled = false;
             }
@@ -2236,7 +2239,7 @@
         function pintarListaCompra(lista) {
             const fila = (i, comprar) => `
                 <label class="flex items-center gap-3 p-2.5 bg-canvas border border-panelBorder rounded-xl">
-                    ${comprar ? '<input type="checkbox" class="accent-current text-matcha">' : '<span class="text-matcha text-xs">✓</span>'}
+                    ${comprar ? '<input type="checkbox" class="accent-current text-matcha">' : '<span class="text-matcha text-xs">${ico("check")}</span>'}
                     <span class="flex-1 min-w-0">
                         <span class="block text-xs text-zinc-100">${escaparHtml(i.nombre)}</span>
                         <span class="block font-mono text-[10px] text-zinc-500 truncate">${escaparHtml(i.recetas.join(", "))}</span>
@@ -2251,7 +2254,7 @@
                 html += `<span class="font-mono text-[10px] text-zinc-400 uppercase tracking-wider block">Falta por comprar (${lista.faltantes.length})</span>`;
                 html += lista.faltantes.map(i => fila(i, true)).join("");
             } else if (lista.cubiertos.length) {
-                html += '<p class="font-mono text-[11px] text-center text-matcha font-semibold">✅ Tenéis todo lo necesario en la despensa.</p>';
+                html += '<p class="font-mono text-[11px] text-center text-matcha font-semibold">' + ico("ok") + ' <span>Tenéis todo lo necesario en la despensa.</span></p>';
             }
             if (lista.cubiertos.length) {
                 html += `<span class="font-mono text-[10px] text-zinc-400 uppercase tracking-wider block pt-2">Ya en la despensa (${lista.cubiertos.length})</span>`;
@@ -2270,7 +2273,7 @@
         async function copiarListaCompra() {
             const lista = window.ultimaListaCompra;
             if (!lista) return;
-            const texto = `🛒 ${t("Lista de la compra")}\n` + lista.faltantes.map(i => `- ${i.nombre}: ${i.comprar_g} g`).join("\n");
+            const texto = `${t("Lista de la compra")}\n` + lista.faltantes.map(i => `- ${i.nombre}: ${i.comprar_g} g`).join("\n");
             try {
                 if (navigator.share) await navigator.share({ title: t("Lista de la compra"), text: texto });
                 else { await navigator.clipboard.writeText(texto); alert("Lista copiada al portapapeles."); }

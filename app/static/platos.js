@@ -24,7 +24,7 @@
             if (!res.ok) throw new Error(res.status);
             platos = await res.json();
         } catch (e) {
-            if (cont) cont.innerHTML = '<p class="font-mono text-[11px] text-center text-rose-400 py-4">❌ No se pudieron cargar los platos.</p>';
+            if (cont) cont.innerHTML = `<p class="font-mono text-[11px] text-center text-rose-400 py-4">${ico("error")} <span>No se pudieron cargar los platos.</span></p>`;
             return;
         }
         pintarPlatos();
@@ -60,8 +60,8 @@
                     <span>GRASAS: <strong class="text-zinc-200">${r1(p.grasas_totales)}g</strong></span>
                 </div>
                 <div class="flex gap-2">
-                    <button onclick="abrirPlato('${esc(p.id)}')" class="flex-1 py-2 bg-panel border border-panelBorder hover:border-matcha text-zinc-200 font-mono text-[11px] font-semibold rounded uppercase transition">✎ Editar</button>
-                    ${p.pasos && p.pasos.length ? `<button onclick="abrirModoCocina('${esc(p.id)}')" class="flex-1 py-2 bg-panel border border-panelBorder hover:border-matcha text-zinc-200 font-mono text-[11px] font-semibold rounded uppercase transition">👨‍🍳 Modo cocina</button>` : ""}
+                    <button onclick="abrirPlato('${esc(p.id)}')" class="flex-1 py-2 bg-panel border border-panelBorder hover:border-matcha text-zinc-200 font-mono text-[11px] font-semibold rounded uppercase transition">${ico("editar")} Editar</button>
+                    ${p.pasos && p.pasos.length ? `<button onclick="abrirModoCocina('${esc(p.id)}')" class="flex-1 py-2 bg-panel border border-panelBorder hover:border-matcha text-zinc-200 font-mono text-[11px] font-semibold rounded uppercase transition">${ico("chef")} Modo cocina</button>` : ""}
                 </div>
             </div>`).join("");
     }
@@ -120,7 +120,7 @@
             <form class="nx-sheet space-y-4" onsubmit="event.preventDefault(); guardarPlato()">
                 <div class="flex justify-between items-center">
                     <h3 class="font-display font-semibold text-base">${p ? "Editar plato" : "Nuevo plato"}</h3>
-                    <button type="button" class="nx-muted text-lg" onclick="cerrarPlato()" aria-label="Cerrar">✕</button>
+                    <button type="button" class="nx-muted text-lg" onclick="cerrarPlato()" aria-label="Cerrar">${ico("cerrar")}</button>
                 </div>
                 <label class="text-[10px] nx-muted space-y-1 block">Nombre del plato
                     <input id="pl-nombre" required maxlength="80" value="${esc(p ? p.nombre : "")}" placeholder="Pollo con arroz, Puré de mi abuela…" class="nx-input font-semibold" translate="no"></label>
@@ -159,7 +159,7 @@
 
                 <p id="pl-error" class="text-[11px] text-rose-400 hidden"></p>
                 <div class="flex gap-2">
-                    ${p ? `<button type="button" class="nx-btn nx-btn-ghost flex-1" onclick="eliminarPlato()">🗑️ Eliminar</button>` : ""}
+                    ${p ? `<button type="button" class="nx-btn nx-btn-ghost flex-1" onclick="eliminarPlato()">${ico("papelera")} Eliminar</button>` : ""}
                     <button type="submit" class="nx-btn nx-btn-primary flex-[2]">Guardar plato</button>
                 </div>
             </form>`;
@@ -210,7 +210,7 @@
             plato.resultados = lista;
             cont.innerHTML = lista.map((a, i) => `
                 <button type="button" class="ca-resultado" onclick="elegirIngredientePlato(${i})">
-                    <span class="block text-xs font-semibold" translate="no">${esc(ingles() && a.nombre_en ? a.nombre_en : a.nombre)}${a.origen === "despensa" ? ' <span class="nx-muted font-normal">· 📦</span>' : ""}</span>
+                    <span class="block text-xs font-semibold" translate="no">${esc(ingles() && a.nombre_en ? a.nombre_en : a.nombre)}${a.origen === "despensa" ? ` <span class="nx-muted font-normal" title="${tr("En tu despensa")}">· ${ico("paquete")}</span>` : ""}</span>
                     <span class="text-[10px] nx-muted">${a.unidad
                         ? `<span translate="no">1 ${esc(tr(a.unidad))}</span>: ${Math.round(a.calorias_unidad)} kcal`
                         : `${tr("Por 100 g:")} ${Math.round(a.calorias_100g)} kcal`} · P ${r1(a.unidad ? a.proteinas_unidad : a.proteinas_100g)}g</span>
@@ -249,7 +249,7 @@
                             <option value="g" ${enUnidades ? "" : "selected"}>g</option>
                             <option value="u" ${enUnidades ? "selected" : ""} translate="no">${esc(tr(f.unidad.unidad))}</option></select>`
                         : `<span class="text-xs nx-muted shrink-0 w-12" translate="no">${enUnidades ? esc(tr(f.unidad.unidad)) : "g"}</span>`}
-                    <button type="button" class="nx-muted text-sm px-1" onclick="quitarIngredientePlato(${i})" aria-label="Quitar">✕</button>
+                    <button type="button" class="nx-muted text-sm px-1" onclick="quitarIngredientePlato(${i})" aria-label="Quitar">${ico("cerrar")}</button>
                 </div>
                 <span id="pl-fila-${i}" class="text-[10px] nx-muted block">${Math.round(m.kcal)} kcal · P ${r1(m.prot)}g · C ${r1(m.carb)}g · G ${r1(m.gras)}g</span>
             </div>`;

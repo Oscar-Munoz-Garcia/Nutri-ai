@@ -146,7 +146,7 @@
                     ${cantidadRegistro(r) ? `<span class="text-zinc-400 text-[9px]" translate="no">${esc(cantidadRegistro(r))} · </span>` : ""}<span class="text-zinc-500 text-[9px]">${r.calorias} kcal · P: ${r.proteinas}g · C: ${r.carbohidratos}g · G: ${r.grasas}g</span>
                 </div>
                 <button onclick="event.stopPropagation(); eliminarConsumoDiario(${r.id})" class="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition" title="Eliminar registro">
-                    🗑️
+                    ${ico("papelera")}
                 </button>
             </div>`;
 
@@ -278,15 +278,15 @@
                 <div class="flex justify-between items-center">
                     <div>
                         <h3 class="font-display font-semibold text-base">Añadir alimentos</h3>
-                        <span class="text-[11px] ${esHoy ? "nx-muted" : "text-amberAccent font-semibold"}" translate="no">📅 ${esc(fechaTexto)}</span>
+                        <span class="text-[11px] ${esHoy ? "nx-muted" : "text-amberAccent font-semibold"}" translate="no">${ico("calendario")} ${esc(fechaTexto)}</span>
                     </div>
-                    <button class="nx-muted text-lg" onclick="cerrarAnadirAlimentos()" aria-label="Cerrar">✕</button>
+                    <button class="nx-muted text-lg" onclick="cerrarAnadirAlimentos()" aria-label="Cerrar">${ico("cerrar")}</button>
                 </div>
                 <div class="space-y-1.5">
                     <input id="ca-buscar" type="search" autocomplete="off" class="nx-input" placeholder="Busca un alimento o plato: arroz, pollo…" oninput="buscarAlimentoDiario(this.value)">
                     <div id="ca-vistas" class="flex gap-2">
-                        <button type="button" id="ca-vista-recientes" class="ca-chip" onclick="cambiarVistaAnadir('recientes')">🕘 Recientes</button>
-                        <button type="button" id="ca-vista-platos" class="ca-chip" onclick="cambiarVistaAnadir('platos')">🍳 Platos</button>
+                        <button type="button" id="ca-vista-recientes" class="ca-chip" onclick="cambiarVistaAnadir('recientes')">${ico("recientes")} Recientes</button>
+                        <button type="button" id="ca-vista-platos" class="ca-chip" onclick="cambiarVistaAnadir('platos')">${ico("chef")} Platos</button>
                     </div>
                     <div id="ca-resultados" class="space-y-1.5 max-h-72 overflow-y-auto"></div>
                 </div>
@@ -350,7 +350,7 @@
             cont.innerHTML = (resultados.length ? "" : vacio) +
                 resultados.map((a, i) => `
                 <button type="button" class="ca-resultado" onclick="elegirAlimentoDiario(${i})">
-                    <span class="block text-xs font-semibold"><span translate="no">${a.por_racion ? "🍳 " : ""}${esc(ingles() && a.nombre_en ? a.nombre_en : a.nombre)}</span>${a.origen === "despensa" ? ' <span class="nx-muted font-normal">· 📦</span>' : ""}</span>
+                    <span class="block text-xs font-semibold"><span translate="no">${a.por_racion ? ico("chef") + " " : ""}${esc(ingles() && a.nombre_en ? a.nombre_en : a.nombre)}</span>${a.origen === "despensa" ? ` <span class="nx-muted font-normal" title="${tr("En tu despensa")}">· ${ico("paquete")}</span>` : ""}</span>
                     ${a.por_racion
                         ? `<span class="text-[10px] nx-muted"><span>Ración</span>${a.gramos_racion ? ` (${r1(a.gramos_racion)} g)` : ""}: <span>${valores(a)}</span></span>`
                         : a.unidad
@@ -441,7 +441,7 @@
                     ${a.propia
                         ? `<input value="${esc(a.nombre)}" maxlength="80" oninput="cambiarNombreAlimento(${i}, this.value)" class="nx-input font-semibold flex-1" translate="no">`
                         : `<button type="button" onclick="enfocarAlimento(${i})" title="Ver en la rueda" class="flex-1 min-w-0 text-left text-sm font-semibold truncate" translate="no">${esc(a.nombre)}</button>`}
-                    <button type="button" class="nx-muted text-sm px-1" onclick="quitarAlimentoDiario(${i})" aria-label="Quitar">✕</button>
+                    <button type="button" class="nx-muted text-sm px-1" onclick="quitarAlimentoDiario(${i})" aria-label="Quitar">${ico("cerrar")}</button>
                 </div>
                 ${a.propia && !porUnidad ? `
                 <div class="space-y-1">
@@ -471,7 +471,7 @@
                         ${a.comida ? "" : 'style="border-color: rgb(var(--c-accent-2-text))"'}>${opcionesComida(a.comida)}</select>` : ""}
                 </div>
                 ${a.filas ? `
-                <button type="button" class="ca-chip" onclick="alternarIngredientesPlato(${i})">🧾 <span>${a.verIngredientes ? tr("Ocultar ingredientes") : tr("Cambiar ingredientes")}</span> (${a.filas.length})</button>
+                <button type="button" class="ca-chip" onclick="alternarIngredientesPlato(${i})">${ico("lista")} <span>${a.verIngredientes ? tr("Ocultar ingredientes") : tr("Cambiar ingredientes")}</span> (${a.filas.length})</button>
                 ${a.verIngredientes ? `
                 <div class="space-y-1.5">
                     ${a.filas.map((f, n) => `
@@ -480,7 +480,7 @@
                         <input id="ca-ing-${i}-${n}" type="number" inputmode="decimal" min="0" step="any" value="${f.valor}" ${f.base > 0 ? "" : "disabled"}
                                oninput="cambiarIngredientePlato(${i}, ${n}, this.value)" class="nx-input text-center font-semibold shrink-0" style="width: 4.5rem" aria-label="Cantidad">
                         <span class="nx-muted shrink-0 truncate" style="width: 3.5rem" translate="no">${f.porUnidades ? esc(tr(f.unidad)) : "g"}</span>
-                        <button type="button" class="nx-muted px-1" onclick="quitarIngredientePlatoDia(${i}, ${n})" aria-label="Quitar">✕</button>
+                        <button type="button" class="nx-muted px-1" onclick="quitarIngredientePlatoDia(${i}, ${n})" aria-label="Quitar">${ico("cerrar")}</button>
                     </div>`).join("")}
                     <p class="text-[10px] nx-muted">Solo para lo que apuntas hoy: el plato guardado no cambia.</p>
                 </div>` : ""}` : ""}
@@ -752,7 +752,7 @@
                         <input type="number" inputmode="decimal" min="0" step="any" value="${i.valor}" oninput="cambiarIngredienteEdicion(${n}, this.value)" ${i.base > 0 ? "" : "disabled"}
                                class="nx-input !w-[5.5rem] text-right font-semibold" style="color: var(--nx-accent)" aria-label="Cantidad">
                         <span class="w-14 text-xs nx-muted truncate" translate="no">${i.porUnidades ? esc(tr(i.unidad)) : "g"}</span>
-                        <button type="button" class="nx-muted text-sm px-1" onclick="quitarIngredienteEdicion(${n})" aria-label="Quitar">✕</button>
+                        <button type="button" class="nx-muted text-sm px-1" onclick="quitarIngredienteEdicion(${n})" aria-label="Quitar">${ico("cerrar")}</button>
                     </div>`).join("");
 
         const ov = document.createElement("div");
@@ -762,9 +762,9 @@
         ov.innerHTML = `
             <div class="nx-sheet !p-0 overflow-hidden" role="dialog" aria-label="Editar registro">
                 <div class="flex items-center justify-between px-4 py-3 border-b" style="border-color: var(--nx-border)">
-                    <button type="button" class="text-xl nx-muted px-1" onclick="cerrarEditarRegistro()" aria-label="Volver">←</button>
+                    <button type="button" class="text-xl nx-muted px-1" onclick="cerrarEditarRegistro()" aria-label="Volver">${ico("flecha-izq")}</button>
                     <h3 class="font-display font-semibold text-base">Editar registro</h3>
-                    <button type="button" id="ed-guardar" class="text-xl px-1" style="color: var(--nx-accent)" onclick="guardarEdicionRegistro()" aria-label="Guardar" title="Guardar">✓</button>
+                    <button type="button" id="ed-guardar" class="text-xl px-1" style="color: var(--nx-accent)" onclick="guardarEdicionRegistro()" aria-label="Guardar" title="Guardar">${ico("check")}</button>
                 </div>
                 <div class="px-5 py-4 border-b" style="border-color: var(--nx-border)">
                     <h4 class="font-display font-bold text-2xl leading-tight" translate="no">${esc(r.nombre)}</h4>
@@ -810,7 +810,7 @@
                 <p class="px-5 text-[10px] nx-muted">% de las calorías que aporta cada macro.</p>
                 <p id="ed-error" class="px-5 pt-2 text-[11px] text-rose-400 hidden"></p>
                 <div class="p-4 flex gap-2">
-                    <button type="button" class="nx-btn nx-btn-ghost flex-1" onclick="eliminarDesdeEdicion()">🗑️ Eliminar</button>
+                    <button type="button" class="nx-btn nx-btn-ghost flex-1" onclick="eliminarDesdeEdicion()">${ico("papelera")} Eliminar</button>
                     <button type="button" class="nx-btn nx-btn-primary flex-[2]" onclick="guardarEdicionRegistro()">Guardar cambios</button>
                 </div>
             </div>`;
