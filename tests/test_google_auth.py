@@ -119,8 +119,13 @@ def test_eliminar_cuenta_borra_todo_y_no_toca_a_otros():
     client.post("/api/v1/peso", json={"peso_kg": 90.0}, headers=h_otro)
     client.post("/api/v1/despensa", json={"nombre": "Avena", "cantidad_gramos": 500, "calorias_100g": 380,
                                            "proteinas_100g": 13, "carbohidratos_100g": 60, "grasas_100g": 7}, headers=h_yo)
-    assert client.post("/api/v1/amigos/solicitudes", json={"usuario": otro}, headers=h_yo).status_code in (200, 201)
     uid = client.get("/api/v1/auth/me", headers=h_yo).json()["id"]
+    uid_otro = client.get("/api/v1/auth/me", headers=h_otro).json()["id"]
+    # Amistades que quedaron del antiguo Versus: también se borran con la cuenta
+    db = SessionLocal()
+    db.add(AmistadDB(solicitante_id=uid, destinatario_id=uid_otro, estado="pendiente"))
+    db.commit()
+    db.close()
 
     assert client.delete("/api/v1/auth/cuenta", headers=h_yo).status_code == 200
 

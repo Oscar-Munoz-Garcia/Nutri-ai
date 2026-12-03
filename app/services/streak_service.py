@@ -25,6 +25,54 @@ def _evaluar_dia(calorias: float, proteinas: float, meta_cal: float, meta_prot: 
     return {"cumple_calorias": cumple_cal, "cumple_proteinas": cumple_prot, "nivel": nivel}
 
 
+def _dias_evaluados(db, usuario_id: int, desde: date, hasta: date):
+    """Cada día entre desde y hasta con lo comido, el plan que tocaba y su nivel (0 sin registros ... 3 metas cumplidas)."""
+    fechas = [(desde + timedelta(days=i)).isoformat() for i in range((hasta - desde).days + 1)]
+    planes = plan_service.planes_por_fecha(db, usuario_id, fechas)
+    libres = dia_libre_service.fechas_libres(db, usuario_id, fechas)
+    consulta = db.query(RegistroConsumoDB).filter(
+        RegistroConsumoDB.usuario_id == usuario_id,
+        RegistroConsumoDB.fecha >= desde.isoformat(),
+        RegistroConsumoDB.fecha <= hasta.isoformat()
+    )
+    totales: Dict[str, Dict[str, float]] = {}
+    for r in consulta.all():
+        t = totales.setdefault(r.fecha, {"calorias": 0.0, "proteinas": 0.0})
+        t["calorias"] += r.calorias or 0.0
+        t["proteinas"] += r.proteinas or 0.0
+
+    lista_dias = []
+    for f in fechas:
+        t = totales.get(f, {"calorias": 0.0, "proteinas": 0.0})
+        plan = planes[f]
+        evaluacion = _evaluar_dia(t["calorias"], t["proteinas"], plan.calorias_objetivo,
+                                  plan.proteinas_objetivo, f in totales)
+        lista_dias.append({
+            "fecha": f,
+            "calorias": round(t["calorias"], 1),
+            "proteinas": round(t["proteinas"], 1),
+            "plan": plan.nombre,
+            "libre": f in libres,
+            **evaluacion
+        })
+    return lista_dias, planes, libres
+
+
+def obtener_mes(usuario_id: int, anio: int, mes: int, hoy: Optional[date] = None) -> Dict[str, Any]:
+    """Calendario de un mes (del día 1 al último, sin pasar de hoy) con el nivel de cada día."""
+    hoy = hoy or date.today()
+    primero = date(anio, mes, 1)
+    siguiente = date(anio + (mes == 12), mes % 12 + 1, 1)
+    ultimo = siguiente - timedelta(days=1)
+    db = SessionLocal()
+    try:
+        dias = _dias_evaluados(db, usuario_id, primero, min(ultimo, hoy))[0] if primero <= hoy else []
+    finally:
+        db.close()
+    return {"mes": f"{anio:04d}-{mes:02d}", "primero": primero.isoformat(), "ultimo": ultimo.isoformat(),
+            "hoy": hoy.isoformat(), "dias": dias}
+
+
 def obtener_racha(usuario_id: int, dias: int = 112, hoy: Optional[date] = None) -> Dict[str, Any]:
     """Calendario de constancia: un día cuenta como cumplido si las calorías y las proteínas quedan
     dentro de ±10% de su meta. La meta de cada día es la del plan de nutrición que tocaba ese día.
@@ -37,36 +85,7 @@ def obtener_racha(usuario_id: int, dias: int = 112, hoy: Optional[date] = None) 
 
     db = SessionLocal()
     try:
-        fechas = [(inicio + timedelta(days=i)).isoformat() for i in range((hoy - inicio).days + 1)]
-        planes = plan_service.planes_por_fecha(db, usuario_id, fechas)
-        libres = dia_libre_service.fechas_libres(db, usuario_id, fechas)
-
-        consulta = db.query(RegistroConsumoDB).filter(
-            RegistroConsumoDB.usuario_id == usuario_id,
-            RegistroConsumoDB.fecha >= inicio.isoformat(),
-            RegistroConsumoDB.fecha <= hoy.isoformat()
-        )
-
-        totales: Dict[str, Dict[str, float]] = {}
-        for r in consulta.all():
-            t = totales.setdefault(r.fecha, {"calorias": 0.0, "proteinas": 0.0})
-            t["calorias"] += r.calorias or 0.0
-            t["proteinas"] += r.proteinas or 0.0
-
-        lista_dias = []
-        for f in fechas:
-            t = totales.get(f, {"calorias": 0.0, "proteinas": 0.0})
-            plan = planes[f]
-            evaluacion = _evaluar_dia(t["calorias"], t["proteinas"], plan.calorias_objetivo,
-                                      plan.proteinas_objetivo, f in totales)
-            lista_dias.append({
-                "fecha": f,
-                "calorias": round(t["calorias"], 1),
-                "proteinas": round(t["proteinas"], 1),
-                "plan": plan.nombre,
-                "libre": f in libres,
-                **evaluacion
-            })
+        lista_dias, planes, libres = _dias_evaluados(db, usuario_id, inicio, hoy)
         evaluados = [d for d in lista_dias if not d["libre"]]
 
         # Mejor racha dentro del rango

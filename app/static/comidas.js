@@ -105,6 +105,23 @@
         return comidas[Math.min(ultima + 1, comidas.length - 1)] || null;
     }
 
+    // "2 huevos", "1 cucharada", "150 g"
+    function plural(nombre) {
+        if (ingles()) return /s$/i.test(nombre) ? nombre : `${nombre}s`;
+        if (/[aeiouáéíóú]$/i.test(nombre)) return `${nombre}s`;
+        return /s$/i.test(nombre) ? nombre : `${nombre}es`;
+    }
+
+    function textoUnidades(unidad, n) {
+        const nombre = tr(unidad);
+        return `${r1(n)} ${n == 1 ? nombre : plural(nombre)}`;
+    }
+
+    function cantidadRegistro(r) {
+        if (r.unidad && r.cantidad) return textoUnidades(r.unidad, r.cantidad) + (r.gramos ? ` (${r1(r.gramos)} g)` : "");
+        return r.gramos ? `${r1(r.gramos)} g` : "";
+    }
+
     function pintarRegistrosPorComida(cont, registros, plan) {
         ultimosRegistros = registros;
         const comidas = (plan && plan.comidas) || [];
@@ -120,13 +137,15 @@
         // Los grupos sin comida del plan (registros antiguos, recetas, escáner...) van al final
         grupos.sort((a, b) => (a.enPlan === b.enPlan ? 0 : a.enPlan ? -1 : 1) || (a.nombre === null) - (b.nombre === null));
 
+        // Pulsar un alimento abre su edición (cantidad, ración, comida y reparto de macros)
         const item = (r) => `
-            <div class="p-3 bg-canvas border border-panelBorder rounded-xl flex justify-between items-center font-mono text-[11px]">
+            <div role="button" tabindex="0" onclick="abrirEditarRegistro(${r.id})" onkeydown="if (event.key === 'Enter') abrirEditarRegistro(${r.id})"
+                 title="Editar" class="p-3 bg-canvas border border-panelBorder hover:border-matcha/60 rounded-xl flex justify-between items-center font-mono text-[11px] cursor-pointer transition">
                 <div class="min-w-0">
                     <span class="text-zinc-200 font-semibold block truncate" translate="no">${esc(r.nombre)}</span>
-                    ${r.gramos ? `<span class="text-zinc-400 text-[9px]" translate="no">${r1(r.gramos)} g · </span>` : ""}<span class="text-zinc-500 text-[9px]">🔥 ${r.calorias} kcal · P: ${r.proteinas}g · C: ${r.carbohidratos}g · G: ${r.grasas}g</span>
+                    ${cantidadRegistro(r) ? `<span class="text-zinc-400 text-[9px]" translate="no">${esc(cantidadRegistro(r))} · </span>` : ""}<span class="text-zinc-500 text-[9px]">${r.calorias} kcal · P: ${r.proteinas}g · C: ${r.carbohidratos}g · G: ${r.grasas}g</span>
                 </div>
-                <button onclick="eliminarConsumoDiario(${r.id})" class="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition" title="Eliminar registro">
+                <button onclick="event.stopPropagation(); eliminarConsumoDiario(${r.id})" class="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition" title="Eliminar registro">
                     🗑️
                 </button>
             </div>`;
@@ -173,12 +192,28 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
 
+    // Valores de una ración del alimento según cómo se añade: por 100 g o por unidad (1 huevo, 1 cucharada...)
+    function porRacion(a) {
+        if (a.modo === "u" && a.unidadInfo) {
+            const u = a.unidadInfo;
+            // Unidad nueva de un alimento con valores por 100 g: sale del peso de una unidad
+            if (u.nueva && !a.propia) {
+                const f = (parseFloat(u.gramos) || 0) / 100;
+                return { kcal: a.por100.kcal * f, prot: a.por100.prot * f, carb: a.por100.carb * f, gras: a.por100.gras * f };
+            }
+            return u.por;
+        }
+        return a.por100;
+    }
+
     function macrosDe(a) {
-        const f = a.racion ? (parseFloat(a.cantidad) || 0) : (parseFloat(a.gramos) || 0) / 100;
-        let kcal = a.por100.kcal;
+        const porUnidades = a.racion || a.modo === "u";
+        const f = porUnidades ? (parseFloat(a.cantidad) || 0) : (parseFloat(a.gramos) || 0) / 100;
+        const base = porRacion(a);
+        let kcal = base.kcal;
         // En un alimento propio sin kcal se calculan con los macros
-        if (!kcal) kcal = a.por100.prot * 4 + a.por100.carb * 4 + a.por100.gras * 9;
-        return { kcal: kcal * f, prot: a.por100.prot * f, carb: a.por100.carb * f, gras: a.por100.gras * f };
+        if (!kcal) kcal = base.prot * 4 + base.carb * 4 + base.gras * 9;
+        return { kcal: kcal * f, prot: base.prot * f, carb: base.carb * f, gras: base.gras * f };
     }
 
     // % de cada macro sobre el total de gramos de macros (0 C, 20 P, 20 G -> 0 %, 50 %, 50 %)
@@ -201,7 +236,8 @@
         const fecha = fechaDestino();
         const esHoy = typeof window.esDiarioHoy === "function" ? window.esDiarioHoy() : true;
         const locale = ingles() ? "en-GB" : "es-ES";
-        const fechaTexto = new Date(`${fecha}T12:00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        const fechaTexto = window.fechaConDia ? window.fechaConDia(fecha)
+            : new Date(`${fecha}T12:00:00`).toLocaleDateString(locale);
 
         const ov = document.createElement("div");
         ov.id = "ca-hoja";
@@ -257,12 +293,15 @@
             if (n !== busquedaActual || !hoja) return;
             hoja.resultados = resultados;
             const valores = (a) => `${Math.round(a.calorias_100g)} kcal · P ${r1(a.proteinas_100g)}g · C ${r1(a.carbohidratos_100g)}g · G ${r1(a.grasas_100g)}g`;
+            const valoresUnidad = (a) => `${Math.round(a.calorias_unidad)} kcal · P ${r1(a.proteinas_unidad)}g · C ${r1(a.carbohidratos_unidad)}g · G ${r1(a.grasas_unidad)}g`;
             cont.innerHTML = (!q && resultados.length ? '<span class="text-[10px] uppercase tracking-widest nx-muted">Tus recetas</span>' : "") +
                 resultados.map((a, i) => `
                 <button type="button" class="ca-resultado" onclick="elegirAlimentoDiario(${i})">
                     <span class="block text-xs font-semibold"><span translate="no">${a.por_racion ? "🍳 " : ""}${esc(ingles() && a.nombre_en ? a.nombre_en : a.nombre)}</span>${a.origen === "despensa" ? ' <span class="nx-muted font-normal">· 📦</span>' : ""}</span>
                     ${a.por_racion
                         ? `<span class="text-[10px] nx-muted"><span>Ración</span>${a.gramos_racion ? ` (${r1(a.gramos_racion)} g)` : ""}: <span>${valores(a)}</span></span>`
+                        : a.unidad
+                        ? `<span class="text-[10px] nx-muted"><span translate="no">1 ${esc(tr(a.unidad))}</span>${a.gramos_unidad ? ` (${r1(a.gramos_unidad)} g)` : ""}: <span>${valoresUnidad(a)}</span></span>`
                         : `<span class="text-[10px] nx-muted">Por 100 g: ${valores(a)}</span>`}
                 </button>`).join("") + (q ? `
                 <button type="button" class="ca-resultado text-xs" data-nombre="${esc(q)}" onclick="anadirAlimentoPropio(this.dataset.nombre)">
@@ -292,14 +331,20 @@
                 por100: { kcal: a.calorias_100g, prot: a.proteinas_100g, carb: a.carbohidratos_100g, gras: a.grasas_100g }
             });
         }
+        // Si el alimento va por unidades (1 huevo es 1 huevo, pese lo que pese) se añade 1 unidad
+        const unidadInfo = a.unidad ? {
+            unidad: a.unidad, gramos: a.gramos_unidad,
+            por: { kcal: a.calorias_unidad, prot: a.proteinas_unidad, carb: a.carbohidratos_unidad, gras: a.grasas_unidad }
+        } : null;
         nuevoAlimento({
             nombre: ingles() && a.nombre_en ? a.nombre_en : a.nombre, origen: a.origen, propia: false,
-            por100: { kcal: a.calorias_100g, prot: a.proteinas_100g, carb: a.carbohidratos_100g, gras: a.grasas_100g }
+            por100: { kcal: a.calorias_100g, prot: a.proteinas_100g, carb: a.carbohidratos_100g, gras: a.grasas_100g },
+            unidadInfo, unidadGuardada: unidadInfo, modo: unidadInfo ? "u" : "g", cantidad: 1
         });
     }
 
     function anadirAlimentoPropio(nombre) {
-        nuevoAlimento({ nombre, origen: "propio", propia: true, por100: { kcal: 0, prot: 0, carb: 0, gras: 0 } });
+        nuevoAlimento({ nombre, origen: "propio", propia: true, por100: { kcal: 0, prot: 0, carb: 0, gras: 0 }, modo: "g", cantidad: 1 });
     }
 
     function lineaMacros(m) {
@@ -312,14 +357,30 @@
             <div class="ca-barra">${MACROS.map(x => `<div style="width:${pct[x.k]}%; background:${x.color()}"></div>`).join("")}</div>`;
     }
 
+    // Ración con la que se añade cada alimento: gramos, su unidad (huevo, cucharada...) u otra unidad nueva
+    function opcionesRacion(a) {
+        const opciones = [`<option value="g" ${a.modo === "g" ? "selected" : ""}>g</option>`];
+        const guardada = a.unidadGuardada;
+        if (guardada) opciones.push(`<option value="u" ${a.modo === "u" && !a.unidadInfo?.nueva ? "selected" : ""} translate="no">${esc(tr(guardada.unidad))}${guardada.gramos ? ` (${r1(guardada.gramos)} g)` : ""}</option>`);
+        opciones.push(`<option value="nueva" ${a.unidadInfo?.nueva ? "selected" : ""}>${tr("Otra unidad…")}</option>`);
+        return opciones.join("");
+    }
+
     function pintarListaAlimentos() {
         const lista = document.getElementById("ca-lista");
         if (!lista || !hoja) return;
         const comidas = comidasDelDia();
-        const campo100 = (i, k, v, etiqueta) => `<label class="text-[9px] nx-muted text-center">${etiqueta}
-            <input type="number" inputmode="decimal" step="0.1" min="0" value="${v || ""}" oninput="cambiarPor100(${i}, '${k}', this.value)" class="nx-input text-center !px-1"></label>`;
+        const campoValor = (i, k, v, etiqueta, fn) => `<label class="text-[9px] nx-muted text-center">${etiqueta}
+            <input type="number" inputmode="decimal" step="0.1" min="0" value="${v || ""}" oninput="${fn}(${i}, '${k}', this.value)" class="nx-input text-center !px-1"></label>`;
+        const cuatro = (i, v, fn) => `
+            <div class="grid grid-cols-4 gap-1.5">
+                ${campoValor(i, "kcal", v.kcal, "kcal", fn)}${campoValor(i, "prot", v.prot, "Prot", fn)}${campoValor(i, "carb", v.carb, "Carbs", fn)}${campoValor(i, "gras", v.gras, "Grasas", fn)}
+            </div>`;
 
-        lista.innerHTML = hoja.alimentos.map((a, i) => `
+        lista.innerHTML = hoja.alimentos.map((a, i) => {
+            const porUnidad = a.modo === "u";
+            const u = a.unidadInfo;
+            return `
             <div class="nx-stat space-y-2${hoja.foco === i ? " ring-1 ring-[color:var(--nx-accent)]" : ""}">
                 <div class="flex items-center gap-2">
                     ${a.propia
@@ -327,28 +388,62 @@
                         : `<button type="button" onclick="enfocarAlimento(${i})" title="Ver en la rueda" class="flex-1 min-w-0 text-left text-sm font-semibold truncate" translate="no">${esc(a.nombre)}</button>`}
                     <button type="button" class="nx-muted text-sm px-1" onclick="quitarAlimentoDiario(${i})" aria-label="Quitar">✕</button>
                 </div>
-                ${a.propia ? `
+                ${a.propia && !porUnidad ? `
                 <div class="space-y-1">
                     <span class="text-[10px] nx-muted">Valores por 100 g</span>
-                    <div class="grid grid-cols-4 gap-1.5">
-                        ${campo100(i, "kcal", a.por100.kcal, "kcal")}${campo100(i, "prot", a.por100.prot, "Prot")}${campo100(i, "carb", a.por100.carb, "Carbs")}${campo100(i, "gras", a.por100.gras, "Grasas")}
-                    </div>
+                    ${cuatro(i, a.por100, "cambiarPor100")}
+                </div>` : ""}
+                ${porUnidad && u?.nueva ? `
+                <div class="grid grid-cols-2 gap-1.5">
+                    <label class="text-[9px] nx-muted">Unidad
+                        <input value="${esc(u.unidad)}" maxlength="30" placeholder="huevo, cucharada…" oninput="cambiarUnidadNueva(${i}, 'unidad', this.value)" class="nx-input" translate="no"></label>
+                    ${a.propia ? "" : `<label class="text-[9px] nx-muted">Gramos por unidad
+                        <input type="number" inputmode="decimal" min="0.1" step="0.1" value="${u.gramos || ""}" oninput="cambiarUnidadNueva(${i}, 'gramos', this.value)" class="nx-input text-center"></label>`}
+                </div>` : ""}
+                ${porUnidad && a.propia ? `
+                <div class="space-y-1">
+                    <span class="text-[10px] nx-muted">Valores por unidad</span>
+                    ${cuatro(i, u.por, "cambiarPorUnidad")}
                 </div>` : ""}
                 <div class="flex items-center gap-2">
-                    <label class="flex items-center gap-1 shrink-0">
-                        ${a.racion
-                            ? `<input type="number" inputmode="decimal" data-gramos min="0.25" step="0.25" value="${a.cantidad}" oninput="cambiarCantidadReceta(${i}, this.value)" class="nx-input text-center font-semibold" style="width: 4.5rem">
-                               <span class="text-xs nx-muted">${a.cantidad == 1 ? "ración" : "raciones"}</span>`
-                            : `<input type="number" inputmode="decimal" data-gramos min="1" step="1" value="${a.gramos}" oninput="cambiarGramosAlimento(${i}, this.value)" class="nx-input text-center font-semibold" style="width: 5.5rem">
-                               <span class="text-xs nx-muted">g</span>`}
-                    </label>
+                    ${a.racion
+                        ? `<input type="number" inputmode="decimal" data-gramos min="0.25" step="0.25" value="${a.cantidad}" oninput="cambiarCantidadReceta(${i}, this.value)" class="nx-input text-center font-semibold shrink-0" style="width: 4.5rem">
+                           <span class="text-xs nx-muted shrink-0">${a.cantidad == 1 ? "ración" : "raciones"}</span>`
+                        : `<input type="number" inputmode="decimal" data-gramos min="${porUnidad ? 0.25 : 1}" step="${porUnidad ? 0.5 : 1}" value="${porUnidad ? a.cantidad : a.gramos}"
+                               oninput="${porUnidad ? "cambiarCantidadReceta" : "cambiarGramosAlimento"}(${i}, this.value)" class="nx-input text-center font-semibold shrink-0" style="width: 4.5rem">
+                           <select onchange="cambiarRacionAlimento(${i}, this.value)" class="nx-input shrink-0 !w-auto max-w-[8rem]" aria-label="Ración">${opcionesRacion(a)}</select>`}
                     ${comidas.length ? `<select id="ca-comida-${i}" onchange="cambiarComidaAlimento(${i}, this.value)" class="nx-input flex-1 min-w-0" aria-label="Elegir comida"
                         ${a.comida ? "" : 'style="border-color: rgb(var(--c-accent-2-text))"'}>${opcionesComida(a.comida)}</select>` : ""}
                 </div>
                 <div id="ca-macros-${i}" class="space-y-1.5">${lineaMacros(macrosDe(a))}</div>
-            </div>`).join("");
+            </div>`;
+        }).join("");
         actualizarResumen();
     }
+
+    function cambiarRacionAlimento(i, valor) {
+        const a = hoja.alimentos[i];
+        if (valor === "g") {
+            a.modo = "g";
+        } else if (valor === "u" && a.unidadGuardada) {
+            a.modo = "u";
+            a.unidadInfo = a.unidadGuardada;
+            a.cantidad = 1;
+        } else {
+            a.modo = "u";
+            a.cantidad = 1;
+            a.unidadInfo = { unidad: "", gramos: null, nueva: true, por: { kcal: 0, prot: 0, carb: 0, gras: 0 } };
+        }
+        pintarListaAlimentos();
+    }
+
+    function cambiarUnidadNueva(i, campo, valor) {
+        const u = hoja.alimentos[i].unidadInfo;
+        u[campo] = campo === "gramos" ? (parseFloat(valor) || null) : valor;
+        refrescarAlimento(i);
+    }
+
+    function cambiarPorUnidad(i, k, valor) { hoja.alimentos[i].unidadInfo.por[k] = parseFloat(valor) || 0; refrescarAlimento(i); }
 
     function refrescarAlimento(i) {
         const cont = document.getElementById(`ca-macros-${i}`);
@@ -385,7 +480,8 @@
         if (!cont || !hoja) return;
         const n = hoja.alimentos.length;
         const sinComida = comidasDelDia().length > 0 && hoja.alimentos.some(a => !a.comida);
-        const validos = n > 0 && !sinComida && hoja.alimentos.every(a => (a.racion ? a.cantidad : a.gramos) > 0 && a.nombre.trim());
+        const unidadOk = (a) => a.modo !== "u" || (a.unidadInfo && a.unidadInfo.unidad.trim() && (a.propia || !a.unidadInfo.nueva || a.unidadInfo.gramos > 0));
+        const validos = n > 0 && !sinComida && hoja.alimentos.every(a => (a.racion || a.modo === "u" ? a.cantidad : a.gramos) > 0 && a.nombre.trim() && unidadOk(a));
         btn.disabled = !validos;
         btn.textContent = sinComida ? tr("Elige la comida de cada alimento")
             : n === 1 ? tr("Añadir 1 alimento") : n ? tr(`Añadir ${n} alimentos`) : tr("Añadir");
@@ -471,7 +567,10 @@
         while (hoja && hoja.alimentos.length) {
             const a = hoja.alimentos[0];
             const m = macrosDe(a);
-            const gramos = a.racion ? (a.gramosRacion ? a.gramosRacion * a.cantidad : null) : a.gramos;
+            const porUnidad = !a.racion && a.modo === "u";
+            const gramosUnidad = porUnidad ? parseFloat(a.unidadInfo.gramos) || null : null;
+            const gramos = a.racion ? (a.gramosRacion ? a.gramosRacion * a.cantidad : null)
+                : porUnidad ? (gramosUnidad ? gramosUnidad * a.cantidad : null) : a.gramos;
             // Sin peso conocido, las raciones van en el nombre ("Lentejas · 1.5 raciones")
             const nombre = a.racion && !a.gramosRacion && a.cantidad != 1 ? `${a.nombre.trim()} · ${a.cantidad} ${tr("raciones")}` : a.nombre.trim();
             try {
@@ -480,7 +579,10 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         nombre, calorias: r1(m.kcal), proteinas: r1(m.prot), carbohidratos: r1(m.carb),
-                        grasas: r1(m.gras), gramos: gramos ? r1(gramos) : null, comida: a.comida || null
+                        grasas: r1(m.gras), gramos: gramos ? r1(gramos) : null, comida: a.comida || null,
+                        unidad: porUnidad ? a.unidadInfo.unidad.trim() : null, cantidad: porUnidad ? a.cantidad : null,
+                        // Así el alimento queda en la despensa (las recetas no)
+                        origen: a.racion ? "receta" : (a.origen || "propio")
                     })
                 });
                 if (!res.ok) throw new Error(res.status);
@@ -498,6 +600,230 @@
         if (typeof cargarResumenDiario === "function") cargarResumenDiario();
     }
 
+    // ---------- EDITAR UN ALIMENTO YA APUNTADO ----------
+    // Como en la foto de ejemplo: tamaño de ración, número de raciones, comida y una rueda con el % de las kcal
+    // que aporta cada macro y sus gramos. Los valores de una ración salen del propio registro (sus totales
+    // entre sus gramos o sus unidades); si en la despensa el alimento va por unidades, también se ofrece esa ración.
+    let edicion = null;
+    let graficoEdicion = null;
+
+    function racionesDeRegistro(r) {
+        const tot = { kcal: r.calorias, prot: r.proteinas, carb: r.carbohidratos, gras: r.grasas };
+        const div = (d) => Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, v / d]));
+        const opciones = [];
+        if (r.gramos) {
+            opciones.push({ id: "g", etiqueta: "1 g", gramos: 1, por: div(r.gramos), inicial: r.gramos });
+            opciones.push({ id: "100g", etiqueta: "100 g", gramos: 100, por: div(r.gramos / 100), inicial: r.gramos / 100 });
+        }
+        if (r.unidad && r.cantidad) {
+            const g = r.gramos ? r.gramos / r.cantidad : null;
+            opciones.push({ id: "u", etiqueta: `1 ${tr(r.unidad)}${g ? ` (${r1(g)} g)` : ""}`, unidad: r.unidad, gramos: g, por: div(r.cantidad), inicial: r.cantidad });
+        }
+        if (!opciones.length) opciones.push({ id: "racion", etiqueta: tr("1 ración"), gramos: null, por: tot, inicial: 1 });
+        return opciones;
+    }
+
+    function abrirEditarRegistro(id) {
+        const r = ultimosRegistros.find(x => x.id === id);
+        if (!r) return;
+        cerrarEditarRegistro();
+        const opciones = racionesDeRegistro(r);
+        // Por defecto, la ración con la que se apuntó: unidades si fue por unidades, si no gramos
+        const inicial = opciones.find(o => o.id === "u") || opciones[0];
+        edicion = { registro: r, opciones, racion: inicial.id, numero: r1(inicial.inicial), comida: r.comida || "" };
+
+        const ov = document.createElement("div");
+        ov.id = "ed-hoja";
+        ov.className = "nx-overlay";
+        ov.onclick = (e) => { if (e.target === ov) cerrarEditarRegistro(); };
+        ov.innerHTML = `
+            <div class="nx-sheet !p-0 overflow-hidden" role="dialog" aria-label="Editar registro">
+                <div class="flex items-center justify-between px-4 py-3 border-b" style="border-color: var(--nx-border)">
+                    <button type="button" class="text-xl nx-muted px-1" onclick="cerrarEditarRegistro()" aria-label="Volver">←</button>
+                    <h3 class="font-display font-semibold text-base">Editar registro</h3>
+                    <button type="button" id="ed-guardar" class="text-xl px-1" style="color: var(--nx-accent)" onclick="guardarEdicionRegistro()" aria-label="Guardar" title="Guardar">✓</button>
+                </div>
+                <div class="px-5 py-4 border-b" style="border-color: var(--nx-border)">
+                    <h4 class="font-display font-bold text-2xl leading-tight" translate="no">${esc(r.nombre)}</h4>
+                </div>
+                <div class="px-5 py-4 space-y-3 text-sm">
+                    <label class="flex items-center justify-between gap-3">
+                        <span>Tamaño de ración</span>
+                        <select id="ed-racion" onchange="cambiarRacionEdicion(this.value)" class="nx-input !w-auto min-w-[8.5rem] text-right font-semibold" style="color: var(--nx-accent)" translate="no">
+                            ${opciones.map(o => `<option value="${o.id}" ${o.id === edicion.racion ? "selected" : ""}>${esc(o.etiqueta)}</option>`).join("")}
+                        </select>
+                    </label>
+                    <label class="flex items-center justify-between gap-3">
+                        <span>Número de raciones</span>
+                        <input id="ed-numero" type="number" inputmode="decimal" min="0" step="any" value="${edicion.numero}" oninput="cambiarNumeroEdicion(this.value)"
+                               class="nx-input !w-[6.5rem] text-right font-semibold" style="color: var(--nx-accent)">
+                    </label>
+                    ${comidasDelDia().length || r.comida ? `
+                    <label class="flex items-center justify-between gap-3">
+                        <span>Comida del plan</span>
+                        <select id="ed-comida" onchange="cambiarComidaEdicion(this.value)" class="nx-input !w-auto min-w-[8.5rem] text-right font-semibold" style="color: var(--nx-accent)">
+                            ${(comidasDelDia().some(c => igual(c, r.comida)) || !r.comida ? "" : `<option value="${esc(r.comida)}" selected>${esc(r.comida)}</option>`)}
+                            ${r.comida ? "" : `<option value="" selected>${tr("Sin comida asignada")}</option>`}
+                            ${comidasDelDia().map(c => `<option value="${esc(c)}" ${igual(c, r.comida) ? "selected" : ""}>${esc(c)}</option>`).join("")}
+                        </select>
+                    </label>` : ""}
+                </div>
+                <div class="px-5 py-4 flex items-center gap-4 border-t" style="border-color: var(--nx-border)">
+                    <div class="relative w-28 h-28 shrink-0">
+                        <canvas id="ed-rueda"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span id="ed-kcal" class="font-display font-bold text-2xl leading-none"></span>
+                            <span class="text-[11px] nx-muted">kcal</span>
+                        </div>
+                    </div>
+                    <div id="ed-macros" class="flex-1 grid grid-cols-3 gap-1 text-center"></div>
+                </div>
+                <p class="px-5 text-[10px] nx-muted">% de las calorías que aporta cada macro.</p>
+                <p id="ed-error" class="px-5 pt-2 text-[11px] text-rose-400 hidden"></p>
+                <div class="p-4 flex gap-2">
+                    <button type="button" class="nx-btn nx-btn-ghost flex-1" onclick="eliminarDesdeEdicion()">🗑️ Eliminar</button>
+                    <button type="button" class="nx-btn nx-btn-primary flex-[2]" onclick="guardarEdicionRegistro()">Guardar cambios</button>
+                </div>
+            </div>`;
+        document.body.appendChild(ov);
+        pintarEdicion();
+        if (!opciones.some(o => o.id === "u")) buscarUnidadEdicion(r);
+    }
+
+    // Si el alimento va por unidades en la despensa (o en la base), se ofrece también esa ración: «1 huevo (60 g)»
+    async function buscarUnidadEdicion(r) {
+        try {
+            const res = await fetch(`${API_BASE}/alimentos/buscar?q=${encodeURIComponent(r.nombre)}`);
+            if (!res.ok) return;
+            const a = (await res.json()).find(x => !x.por_racion && x.unidad && (igual(x.nombre, r.nombre) || igual(x.nombre_en, r.nombre)));
+            if (!a || !edicion || edicion.registro.id !== r.id) return;
+            edicion.opciones.push({
+                id: "u", etiqueta: `1 ${tr(a.unidad)}${a.gramos_unidad ? ` (${r1(a.gramos_unidad)} g)` : ""}`, unidad: a.unidad, gramos: a.gramos_unidad,
+                por: { kcal: a.calorias_unidad, prot: a.proteinas_unidad, carb: a.carbohidratos_unidad, gras: a.grasas_unidad }
+            });
+            const select = document.getElementById("ed-racion");
+            if (select) select.insertAdjacentHTML("beforeend", `<option value="u">${esc(edicion.opciones.at(-1).etiqueta)}</option>`);
+        } catch (e) { /* sin esa opción */ }
+    }
+
+    function cambiarComidaEdicion(valor) {
+        if (edicion) edicion.comida = valor;
+    }
+
+    function cerrarEditarRegistro() {
+        graficoEdicion?.destroy();
+        graficoEdicion = null;
+        document.getElementById("ed-hoja")?.remove();
+        edicion = null;
+    }
+
+    function macrosEdicion() {
+        const o = edicion.opciones.find(x => x.id === edicion.racion);
+        const n = parseFloat(edicion.numero) || 0;
+        return { o, n, m: { kcal: o.por.kcal * n, prot: o.por.prot * n, carb: o.por.carb * n, gras: o.por.gras * n } };
+    }
+
+    function cambiarRacionEdicion(id) {
+        // Se mantiene la misma cantidad comida: 80 g son 0,8 raciones de 100 g
+        const antes = macrosEdicion();
+        const nueva = edicion.opciones.find(x => x.id === id);
+        const total = antes.m.kcal || antes.m.prot + antes.m.carb + antes.m.gras;
+        const porUna = nueva.por.kcal || nueva.por.prot + nueva.por.carb + nueva.por.gras;
+        edicion.racion = id;
+        edicion.numero = porUna > 0 ? Math.round(total / porUna * 100) / 100 : 1;
+        document.getElementById("ed-numero").value = edicion.numero;
+        pintarEdicion();
+    }
+
+    function cambiarNumeroEdicion(valor) {
+        edicion.numero = valor;
+        pintarEdicion();
+    }
+
+    // % de las kcal de cada macro (como en la foto: 36,4 g de carbos = 78 % de 187 kcal)
+    function porcentajesKcal(m) {
+        const kcal = { carb: m.carb * 4, gras: m.gras * 9, prot: m.prot * 4 };
+        const total = kcal.carb + kcal.gras + kcal.prot;
+        return Object.fromEntries(Object.entries(kcal).map(([k, v]) => [k, total > 0 ? Math.round(v / total * 100) : 0]));
+    }
+
+    function pintarEdicion() {
+        if (!edicion) return;
+        const { m, n } = macrosEdicion();
+        const pct = porcentajesKcal(m);
+        // Mismo orden que la foto: carbohidratos, grasas, proteínas
+        const orden = ["carb", "gras", "prot"].map(k => MACROS.find(x => x.k === k));
+        document.getElementById("ed-kcal").textContent = Math.round(m.kcal);
+        document.getElementById("ed-macros").innerHTML = orden.map(x => `
+            <div>
+                <span class="block text-xs font-semibold" style="color:${x.color()}">${pct[x.k]}%</span>
+                <span class="block font-display text-lg font-bold leading-tight">${r1(m[x.k])} g</span>
+                <span class="block text-[11px] nx-muted">${x.nombre}</span>
+            </div>`).join("");
+        const btn = document.getElementById("ed-guardar");
+        if (btn) btn.disabled = !(n > 0);
+
+        const canvas = document.getElementById("ed-rueda");
+        if (!canvas || !window.Chart) return;
+        const hay = m.prot + m.carb + m.gras > 0;
+        const datos = hay ? orden.map(x => x.k === "gras" ? m.gras * 9 : m[x.k] * 4) : [1];
+        const colores = hay ? orden.map(x => x.color()) : [colorMacro("--c-border", "#888")];
+        if (graficoEdicion) {
+            graficoEdicion.data.datasets[0].data = datos;
+            graficoEdicion.data.datasets[0].backgroundColor = colores;
+            graficoEdicion.update();
+            return;
+        }
+        graficoEdicion = new Chart(canvas.getContext("2d"), {
+            type: "doughnut",
+            data: { labels: hay ? orden.map(x => tr(x.nombre)) : [""], datasets: [{ data: datos, backgroundColor: colores, borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: "78%", animation: { duration: 200 },
+                       plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+        });
+    }
+
+    async function guardarEdicionRegistro() {
+        if (!edicion) return;
+        const { o, n, m } = macrosEdicion();
+        const error = document.getElementById("ed-error");
+        if (!(n > 0)) {
+            error.textContent = tr("Pon cuántas raciones has comido.");
+            error.classList.remove("hidden");
+            return;
+        }
+        const r = edicion.registro;
+        const porUnidad = o.id === "u";
+        // Gramos: los de la ración elegida; con «1 ración» sin peso se escalan los que hubiera
+        const gramos = o.gramos ? o.gramos * n : null;
+        const cuerpo = {
+            nombre: r.nombre, calorias: r1(m.kcal), proteinas: r1(m.prot), carbohidratos: r1(m.carb), grasas: r1(m.gras),
+            comida: edicion.comida || null, gramos: gramos ? r1(gramos) : null,
+            unidad: porUnidad ? o.unidad : null, cantidad: porUnidad ? Math.round(n * 100) / 100 : null
+        };
+        try {
+            const res = await fetch(`${API_BASE}/diario/consumo/${r.id}`, {
+                method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo)
+            });
+            if (!res.ok) throw new Error(res.status);
+        } catch (e) {
+            error.textContent = tr("No se pudo guardar. Revisa la conexión y vuelve a intentarlo.");
+            error.classList.remove("hidden");
+            return;
+        }
+        cerrarEditarRegistro();
+        if (typeof cargarResumenDiario === "function") cargarResumenDiario();
+    }
+
+    async function eliminarDesdeEdicion() {
+        const id = edicion?.registro.id;
+        if (!id || !confirm("¿Deseas eliminar este registro de comida?")) return;
+        const res = await fetch(`${API_BASE}/diario/consumo/${id}`, { method: "DELETE" });
+        if (res.ok) {
+            cerrarEditarRegistro();
+            if (typeof cargarResumenDiario === "function") cargarResumenDiario();
+        }
+    }
+
     function crearFabAnadir() {
         if (document.getElementById("ca-fab")) return;
         const fab = document.createElement("button");
@@ -511,13 +837,18 @@
     }
 
     // La rueda usa los colores del tema
-    window.addEventListener("nutri:tema", () => { if (hoja) { graficoRueda?.destroy(); graficoRueda = null; pintarListaAlimentos(); } });
+    window.addEventListener("nutri:tema", () => {
+        if (hoja) { graficoRueda?.destroy(); graficoRueda = null; pintarListaAlimentos(); }
+        if (edicion) { graficoEdicion?.destroy(); graficoEdicion = null; pintarEdicion(); }
+    });
 
     Object.assign(window, {
         pintarEditorComidas, leerComidas, cambiarNumeroComidas, pintarRegistrosPorComida, comidasDelDia, comidaSugerida,
         abrirAnadirAlimentos, cerrarAnadirAlimentos, buscarAlimentoDiario, elegirAlimentoDiario,
         anadirAlimentoPropio, cambiarGramosAlimento, cambiarCantidadReceta, cambiarPor100, cambiarNombreAlimento, cambiarComidaAlimento,
-        quitarAlimentoDiario, enfocarAlimento, guardarAlimentosDiario
+        cambiarRacionAlimento, cambiarUnidadNueva, cambiarPorUnidad, cantidadRegistro, textoUnidades,
+        quitarAlimentoDiario, enfocarAlimento, guardarAlimentosDiario,
+        abrirEditarRegistro, cerrarEditarRegistro, cambiarComidaEdicion, cambiarRacionEdicion, cambiarNumeroEdicion, guardarEdicionRegistro, eliminarDesdeEdicion
     });
 
     crearFabAnadir();

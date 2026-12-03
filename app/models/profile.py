@@ -4,6 +4,7 @@ from app.models.daily import ObjetivosMacros
 from app.models.plan import ListaComidas
 
 Objetivo = Literal["perder_grasa", "mantenimiento", "ganar_masa"]
+ModoObjetivo = Literal["manual_macros", "manual_calorias", "mifflin_st_jeor"]
 
 
 class PerfilUsuario(BaseModel):
@@ -34,6 +35,8 @@ class PerfilUsuario(BaseModel):
     dias_libres_semana: int = Field(default=1, ge=0, le=7, description="Días libres (comidas fuera) permitidos por semana")
     comidas: List[str] = Field(default_factory=lambda: ["Desayuno", "Comida", "Cena"],
                                description="Comidas del día del plan principal, en orden")
+    peso_objetivo_kg: Optional[float] = Field(default=None, description="Peso al que quiere llegar")
+    pasos_diarios: Optional[int] = Field(default=None, description="Pasos que da de media al día (suman al gasto calculado)")
 
 
 class PerfilActualizar(BaseModel):
@@ -45,7 +48,8 @@ class PerfilActualizar(BaseModel):
     altura_cm: Optional[float] = None
     genero: Optional[Literal["hombre", "mujer"]] = None
     nivel_actividad: Optional[Literal["sedentario", "ligero", "moderado", "intenso"]] = None
-    modo_objetivo: Literal["manual_macros", "manual_calorias", "mifflin_st_jeor"] = "manual_macros"
+    # Sin modo se conservan el método y las metas del plan principal (los planes automáticos se recalculan)
+    modo_objetivo: Optional[ModoObjetivo] = None
     
     # Para modo manual por macros exactos
     proteinas_g: Optional[float] = None
@@ -58,6 +62,22 @@ class PerfilActualizar(BaseModel):
     dias_libres_semana: Optional[int] = Field(default=None, ge=0, le=7)
     # Comidas del día del plan principal (p. ej. 5: desayuno, almuerzo, comida, merienda y cena)
     comidas: Optional[ListaComidas] = None
+    # Enviar null en estos dos los borra; no enviarlos los deja como estaban
+    peso_objetivo_kg: Optional[float] = Field(default=None, gt=20, lt=400)
+    pasos_diarios: Optional[int] = Field(default=None, ge=0, le=100000)
+
+
+class CalculoAutomatico(BaseModel):
+    """Desglose de la calculadora automática (Mifflin-St Jeor + actividad + pasos + objetivo)."""
+    tmb: float = Field(..., description="Metabolismo basal (kcal)")
+    factor_actividad: float
+    kcal_actividad: float = Field(..., description="TMB × factor de actividad")
+    pasos_diarios: Optional[int] = None
+    kcal_pasos: float = Field(..., description="Gasto extra por los pasos del día")
+    mantenimiento: float = Field(..., description="Calorías de mantenimiento")
+    objetivo: Objetivo
+    ajuste_objetivo: float = Field(..., description="Déficit o superávit según el objetivo")
+    objetivos: ObjetivosMacros
 
 
 class CuestionarioRegistro(BaseModel):

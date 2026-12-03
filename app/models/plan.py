@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, StringConstraints
-from typing import Annotated, List, Optional
+from typing import Annotated, List, Literal, Optional
 
 NombreComida = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 # Entre 1 y 8 comidas al día, cada una con el nombre que quiera el usuario
@@ -13,10 +13,13 @@ class PlanEntrada(BaseModel):
     carbohidratos_objetivo: float = Field(..., ge=0, lt=2000)
     grasas_objetivo: float = Field(..., ge=0, lt=1000)
     comidas: Optional[ListaComidas] = Field(default=None, description="Nombres de las comidas del día, en orden; null las deja como estaban")
+    modo: Optional[Literal["manual_macros", "manual_calorias", "mifflin_st_jeor"]] = Field(
+        default=None, description="Método de las metas; con mifflin_st_jeor se calculan con el perfil (peso, pasos, objetivo) y se recalculan al cambiarlo")
 
 
 class Plan(PlanEntrada):
     id: int
+    modo: str = Field(default="manual_macros", description="Método con el que se calcularon las metas")
     comidas: List[str] = Field(..., description="Nombres de las comidas del día, en orden")
     es_principal: bool = Field(..., description="El plan principal refleja los objetivos del perfil")
     dias_semana: List[int] = Field(default=[], description="Días en los que toca (0 = lunes ... 6 = domingo)")

@@ -1,58 +1,10 @@
-import httpx
 from fastapi.testclient import TestClient
 from app.main import app
-from app.models.food import ProductoNutricional
 from app.models.recipe import Receta
-import app.services.vision_service as vision_service
-import app.services.openfoodfacts_service as openfoodfacts_service
 import app.services.shopping_service as shopping_service
 import app.services.recipe_service as recipe_service
 
 client = TestClient(app)
-
-IMAGEN = {"file": ("plato.jpg", b"\xff\xd8\xff fake jpeg", "image/jpeg")}
-
-
-def test_vision_ocr_modo_prueba(monkeypatch):
-    monkeypatch.setattr(vision_service.settings, "GROQ_API_KEY", None)
-    response = client.post("/api/v1/alimentos/vision-ocr", files=IMAGEN)
-    assert response.status_code == 200
-    assert response.json()["calorias_100g"] == 210.0
-
-
-def test_barcode_codigo_invalido():
-    assert client.get("/api/v1/alimentos/barcode/12ab").status_code == 422
-
-
-def test_barcode_encontrado_y_no_encontrado(monkeypatch):
-    async def off_falso(codigo):
-        if codigo == "3017620422003":
-            return ProductoNutricional(codigo_barras=codigo, nombre="Nutella", calorias_100g=539.0)
-        return None
-
-    monkeypatch.setattr(openfoodfacts_service, "consultar_open_food_facts", off_falso)
-    ok = client.get("/api/v1/alimentos/barcode/3017620422003")
-    assert ok.status_code == 200
-    assert ok.json()["nombre"] == "Nutella"
-    assert client.get("/api/v1/alimentos/barcode/00000000").status_code == 404
-
-
-def test_open_food_facts_convierte_kj(monkeypatch):
-    def handler(request):
-        return httpx.Response(200, json={"status": 1, "product": {
-            "product_name_es": "Galletas",
-            "brands": "Marca",
-            "nutriments": {"energy-kj_100g": 2092, "proteins_100g": 6, "carbohydrates_100g": 70, "fat_100g": 20}
-        }})
-
-    cliente_real = httpx.AsyncClient
-    monkeypatch.setattr(openfoodfacts_service.httpx, "AsyncClient",
-                        lambda **kw: cliente_real(transport=httpx.MockTransport(handler), **kw))
-    import asyncio
-    producto = asyncio.run(openfoodfacts_service.consultar_open_food_facts("8410000000000"))
-    assert producto.nombre == "Galletas"
-    assert producto.calorias_100g == 500.0
-
 
 def test_lista_compra_compara_recetas_con_despensa(monkeypatch):
     recetas = [

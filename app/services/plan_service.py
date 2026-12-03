@@ -56,9 +56,16 @@ def _copiar_metas(origen, destino) -> None:
         setattr(destino, campo, getattr(origen, campo))
 
 
+MODOS = ("manual_macros", "manual_calorias", "mifflin_st_jeor")
+
+
+def modo_de(plan: PlanNutricionDB) -> str:
+    return plan.modo if plan.modo in MODOS else "manual_macros"
+
+
 def _plan_desde_perfil(usuario_id: int, perfil: Optional[PerfilDB]) -> PlanNutricionDB:
     plan = PlanNutricionDB(usuario_id=usuario_id, nombre=NOMBRE_PLAN_PRINCIPAL, es_principal=1,
-                           dias_semana="0,1,2,3,4,5,6")
+                           dias_semana="0,1,2,3,4,5,6", modo=(perfil.modo_objetivo if perfil else None) or "manual_macros")
     _copiar_metas(perfil or PerfilDB(calorias_objetivo=2200.0, proteinas_objetivo=160.0,
                                      carbohidratos_objetivo=210.0, grasas_objetivo=70.0), plan)
     return plan
@@ -114,7 +121,34 @@ def sincronizar_principal(db, perfil: PerfilDB, comidas: Optional[List[str]] = N
     Las comidas del día solo se guardan en el plan (el perfil las lee de ahí)."""
     principal = _planes(db, perfil.usuario_id, crear=True)[0]
     _copiar_metas(perfil, principal)
+    principal.modo = perfil.modo_objetivo or "manual_macros"
     _poner_comidas(principal, comidas)
+
+
+def recalcular_automaticos(db, usuario_id: int, objetivos) -> None:
+    """Los planes con la calculadora automática se recalculan cuando cambia el perfil (peso, pasos, objetivo...)."""
+    for plan in db.query(PlanNutricionDB).filter(PlanNutricionDB.usuario_id == usuario_id,
+                                                 PlanNutricionDB.modo == "mifflin_st_jeor").all():
+        _copiar_metas(objetivos, plan)
+
+
+def _aplicar_modo(db, usuario_id: int, datos: PlanEntrada, plan: PlanNutricionDB) -> None:
+    """Metas del plan según su método: con la calculadora automática las calcula el servidor con el perfil;
+    con calorías totales se reparten 30/40/30; con macros exactos se guardan tal cual."""
+    from app.services import profile_service  # import local: profile_service importa este módulo
+    modo = datos.modo or (modo_de(plan) if plan.id else "manual_macros")
+    plan.modo = modo
+    if modo == "mifflin_st_jeor":
+        perfil = db.query(PerfilDB).filter(PerfilDB.usuario_id == usuario_id).first() or PerfilDB(usuario_id=usuario_id)
+        for campo, defecto in (("edad", 24), ("peso_kg", 75.0), ("altura_cm", 178.0), ("genero", "hombre"),
+                               ("nivel_actividad", "moderado"), ("nombre", "Usuario")):
+            if getattr(perfil, campo) is None:
+                setattr(perfil, campo, defecto)
+        _copiar_metas(profile_service.calcular_mifflin_st_jeor(profile_service._perfil_calculo(perfil)), plan)
+    elif modo == "manual_calorias" and datos.modo:
+        _copiar_metas(profile_service.reparto_calorias(datos.calorias_objetivo), plan)
+    else:
+        _copiar_metas(datos, plan)
 
 
 def comidas_principal(db, usuario_id: int) -> List[str]:
@@ -125,7 +159,7 @@ def comidas_principal(db, usuario_id: int) -> List[str]:
 
 def _a_modelo(plan: PlanNutricionDB) -> Plan:
     return Plan(id=plan.id, nombre=plan.nombre, es_principal=bool(plan.es_principal), dias_semana=_dias(plan),
-                comidas=comidas_de(plan), **{c: round(getattr(plan, c) or 0.0, 1) for c in CAMPOS_METAS})
+                comidas=comidas_de(plan), modo=modo_de(plan), **{c: round(getattr(plan, c) or 0.0, 1) for c in CAMPOS_METAS})
 
 
 def _resumen(planes: List[PlanNutricionDB]) -> PlanesUsuario:
@@ -151,7 +185,7 @@ def crear_plan(datos: PlanEntrada, usuario_id: int) -> Plan:
     try:
         _planes(db, usuario_id, crear=True)  # el principal siempre existe antes que los demás
         plan = PlanNutricionDB(usuario_id=usuario_id, nombre=datos.nombre.strip(), es_principal=0, dias_semana="")
-        _copiar_metas(datos, plan)
+        _aplicar_modo(db, usuario_id, datos, plan)
         _poner_comidas(plan, datos.comidas)
         db.add(plan)
         db.commit()
@@ -168,12 +202,13 @@ def actualizar_plan(plan_id: int, datos: PlanEntrada, usuario_id: int) -> Option
         if not plan:
             return None
         plan.nombre = datos.nombre.strip()
-        _copiar_metas(datos, plan)
+        _aplicar_modo(db, usuario_id, datos, plan)
         _poner_comidas(plan, datos.comidas)
         if plan.es_principal:
             perfil = db.query(PerfilDB).filter(PerfilDB.usuario_id == usuario_id).first()
             if perfil:
-                _copiar_metas(datos, perfil)
+                _copiar_metas(plan, perfil)
+                perfil.modo_objetivo = modo_de(plan)
         db.commit()
         db.refresh(plan)
         return _a_modelo(plan)

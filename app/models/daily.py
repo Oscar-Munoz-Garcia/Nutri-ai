@@ -18,6 +18,11 @@ class RegistroConsumo(BaseModel):
     grasas: float = Field(..., description="Grasas aportadas en gramos")
     comida: Optional[str] = Field(default=None, max_length=30, description="Comida del plan a la que pertenece (Desayuno, Cena...)")
     gramos: Optional[float] = Field(default=None, gt=0, lt=10000, description="Gramos consumidos, si se añadió por peso")
+    unidad: Optional[str] = Field(default=None, max_length=30, description="Unidad de la ración si se apuntó por unidades (huevo, cucharada...)")
+    cantidad: Optional[float] = Field(default=None, gt=0, lt=1000, description="Cuántas unidades, si se apuntó por unidades")
+    origen: Optional[str] = Field(default=None, max_length=20,
+                                  description="Solo al registrar: 'receta' no toca la despensa; cualquier otro valor "
+                                              "guarda el alimento en la despensa con sus macros por 100 g o por unidad")
 
 
 class PlanAplicado(BaseModel):

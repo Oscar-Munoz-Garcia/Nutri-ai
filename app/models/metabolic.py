@@ -26,28 +26,3 @@ class TDEEDinamico(BaseModel):
     num_pesajes: int
     pesajes: List[PesoRegistro] = []
     recta: List[float] = Field(default=[], description="Peso ajustado por la regresión en cada pesaje")
-
-
-class DiaCumplimiento(BaseModel):
-    fecha: str
-    calorias: Optional[float] = Field(default=None, description="Solo visible para el propio usuario")
-    proteinas: Optional[float] = Field(default=None, description="Solo visible para el propio usuario")
-    puntuacion: float
-
-
-class CumplimientoUsuario(BaseModel):
-    usuario_id: int
-    nombre: str
-    es_yo: bool
-    porcentaje_semana: float
-    porcentaje_semana_anterior: float
-    dias_cumplidos: int
-    dias_evaluados: int
-    dias: List[DiaCumplimiento]
-
-
-class Versus(BaseModel):
-    semana_inicio: str
-    semana_fin: str
-    lider_id: Optional[int] = None
-    participantes: List[CumplimientoUsuario]

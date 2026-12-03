@@ -1,7 +1,7 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Request, Response, File, UploadFile, Depends
+from fastapi import FastAPI, HTTPException, Request, Response, Depends
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from typing import List, Optional
@@ -9,20 +9,15 @@ from pathlib import Path
 
 from app.models.recipe import Receta, RecetaCrear
 from app.models.daily import ObjetivosMacros, RegistroConsumo, ResumenDiario
-from app.models.chat import SolicitudChat, RespuestaChat
 import app.services.recipe_service as recipe_service
 import app.services.daily_service as daily_service
 import app.services.pantry_service as pantry_service
-import app.services.vision_service as vision_service
-import app.services.agent_service as agent_service
 from app.models.pantry import AlimentoPantry, AlimentoPantryEntrada
-from app.models.vision import ProductoOCR
-from app.models.food import AlimentoPor100g, ProductoNutricional
+from app.models.food import AlimentoPor100g
 from app.models.shopping import SolicitudListaCompra, ListaCompra
-import app.services.openfoodfacts_service as openfoodfacts_service
 import app.services.shopping_service as shopping_service
 
-from app.models.profile import PerfilUsuario, PerfilActualizar, CuestionarioRegistro
+from app.models.profile import PerfilUsuario, PerfilActualizar, CuestionarioRegistro, CalculoAutomatico
 import app.services.profile_service as profile_service
 from app.db.session import init_db
 
@@ -35,10 +30,8 @@ from app.db.models import UsuarioDB
 import app.services.backup_service as backup_service
 from datetime import date
 import app.services.export_service as export_service
-from app.models.metabolic import PesoEntrada, PesoRegistro, TDEEDinamico, Versus
+from app.models.metabolic import PesoEntrada, PesoRegistro, TDEEDinamico
 import app.services.metabolic_service as metabolic_service
-from app.models.friends import Amigos, SolicitudAmistadEntrada
-import app.services.friends_service as friends_service
 import app.services.streak_service as streak_service
 import app.services.quicklog_service as quicklog_service
 from app.models.quicklog import SolicitudRegistroRapido, RespuestaRegistroRapido
@@ -69,7 +62,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="NutriAI Engine API",
     version="1.2.0",
-    description="Backend de Ingeniería Nutricional con Visión OCR, Agente IA y Diario de Macros.",
+    description="Backend de NutriAI: diario de macros, despensa, recetas, planes y conector de Claude.",
     lifespan=lifespan
 )
 
@@ -123,6 +116,27 @@ def registrar_consumo(registro: RegistroConsumo, fecha: Optional[str] = None,
 @app.get("/api/v1/diario/racha", tags=["Diario"])
 def obtener_racha(dias: int = 112, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
     return streak_service.obtener_racha(current_user.id, dias=dias)
+
+
+@app.get("/api/v1/diario/calendario", tags=["Diario"])
+def obtener_calendario_mes(mes: Optional[str] = None, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Calendario de constancia de un mes (`mes` = YYYY-MM, por defecto el actual): nivel de cada día hasta hoy."""
+    hoy = date.today()
+    try:
+        anio, num = (int(x) for x in mes.split("-")) if mes else (hoy.year, hoy.month)
+        date(anio, num, 1)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="Mes inválido, usa el formato YYYY-MM.")
+    return streak_service.obtener_mes(current_user.id, anio, num)
+
+
+@app.put("/api/v1/diario/consumo/{registro_id}", response_model=RegistroConsumo, tags=["Diario"])
+def actualizar_consumo(registro_id: int, registro: RegistroConsumo, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Corrige un alimento apuntado: cantidad (80 g que eran 100 g), unidades, comida o macros."""
+    actualizado = daily_service.actualizar_registro_consumo(registro_id, registro, current_user.id)
+    if not actualizado:
+        raise HTTPException(status_code=404, detail="Registro no encontrado")
+    return actualizado
 
 
 @app.post("/api/v1/diario/interpretar", response_model=RespuestaRegistroRapido, tags=["Diario"])
@@ -234,7 +248,7 @@ def consumir_receta(receta_id: str, fecha: Optional[str] = None, current_user: U
     }
 
 
-# --- ENDPOINTS DE DESPENSA Y VISION OCR ---
+# --- ENDPOINTS DE DESPENSA (alimentos por 100 g o por unidad; se rellena sola con el Diario) ---
 @app.get("/api/v1/despensa", response_model=List[AlimentoPantry], tags=["Despensa"])
 def listar_despensa(current_user: UsuarioDB = Depends(obtener_usuario_actual)):
     return pantry_service.obtener_despensa(current_user.id)
@@ -245,27 +259,19 @@ def agregar_alimento_despensa(alimento: AlimentoPantryEntrada, current_user: Usu
     return pantry_service.agregar_alimento(alimento, current_user.id)
 
 
+@app.put("/api/v1/despensa/{item_id}", response_model=AlimentoPantry, tags=["Despensa"])
+def editar_alimento_despensa(item_id: str, alimento: AlimentoPantryEntrada, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Cambia el nombre, la ración (100 g o una unidad: huevo, cucharada...) y los macros de un alimento."""
+    item = pantry_service.actualizar_alimento(item_id, alimento, current_user.id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Ítem no encontrado en despensa")
+    return item
+
+
 @app.get("/api/v1/alimentos/buscar", response_model=List[AlimentoPor100g], tags=["Diario"])
 def buscar_alimentos(q: str = "", current_user: UsuarioDB = Depends(obtener_usuario_actual)):
     """Tus recetas (por ración) y alimentos por 100 g de tu despensa y de la base común; sin texto, tus recetas."""
     return alimentos_service.buscar_alimentos(q, current_user.id)
-
-
-@app.post("/api/v1/alimentos/vision-ocr", response_model=ProductoOCR, tags=["Visión OCR"])
-async def procesar_imagen_ocr(file: UploadFile = File(...), current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    contenido = await file.read()
-    return await vision_service.analizar_etiqueta_nutricional(contenido, file.filename or "etiqueta.jpg")
-
-
-@app.get("/api/v1/alimentos/barcode/{codigo}", response_model=ProductoNutricional, tags=["Visión OCR"])
-async def buscar_por_codigo_barras(codigo: str, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    codigo = codigo.strip()
-    if not codigo.isdigit() or not 8 <= len(codigo) <= 14:
-        raise HTTPException(status_code=422, detail="El código de barras debe tener entre 8 y 14 dígitos.")
-    producto = await openfoodfacts_service.consultar_open_food_facts(codigo)
-    if not producto:
-        raise HTTPException(status_code=404, detail="Producto no encontrado en Open Food Facts.")
-    return producto
 
 
 # --- ENDPOINT DE LISTA DE LA COMPRA ---
@@ -274,15 +280,16 @@ def generar_lista_compra(solicitud: SolicitudListaCompra, current_user: UsuarioD
     return shopping_service.generar_lista_compra(solicitud, usuario_id=current_user.id)
 
 
-# --- ENDPOINT DE CHAT AGENTE ---
-@app.post("/api/v1/chat/planificar", response_model=RespuestaChat, tags=["Agente AI"])
-async def chat_agente(solicitud: SolicitudChat, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    return await agent_service.procesar_chat_agente(solicitud, current_user.id)
-
 # --- ENDPOINTS DE PERFIL DE USUARIO ---
 @app.get("/api/v1/perfil", response_model=PerfilUsuario, tags=["Perfil"])
 def obtener_perfil(current_user: UsuarioDB = Depends(obtener_usuario_actual)):
     return profile_service.obtener_perfil(current_user.id)
+
+
+@app.get("/api/v1/perfil/calculo", response_model=CalculoAutomatico, tags=["Perfil"])
+def obtener_calculo_automatico(current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Desglose de la calculadora automática con tu perfil: metabolismo basal, actividad, pasos y objetivo."""
+    return profile_service.calculo_automatico(current_user.id)
 
 
 @app.put("/api/v1/perfil", response_model=PerfilUsuario, tags=["Perfil"])
@@ -361,7 +368,7 @@ def exportar_excel(desde: Optional[date] = None, hasta: Optional[date] = None, i
     )
 
 
-# --- ENDPOINTS DE TELEMETRÍA METABÓLICA (PESO, TDEE DINÁMICO Y VERSUS) ---
+# --- ENDPOINTS DE TELEMETRÍA METABÓLICA (PESO Y TDEE DINÁMICO) ---
 @app.get("/api/v1/peso", response_model=List[PesoRegistro], tags=["Metabolismo"])
 def listar_pesos(dias: int = 90, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
     return metabolic_service.listar_pesos(current_user.id, dias=dias)
@@ -385,42 +392,3 @@ def eliminar_peso(peso_id: int, current_user: UsuarioDB = Depends(obtener_usuari
 @app.get("/api/v1/metabolismo/tdee", response_model=TDEEDinamico, tags=["Metabolismo"])
 def obtener_tdee_dinamico(dias: int = 28, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
     return metabolic_service.obtener_tdee_dinamico(current_user.id, dias=max(7, min(dias, 120)))
-
-
-@app.get("/api/v1/versus", response_model=Versus, tags=["Versus"])
-def obtener_versus(current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    return metabolic_service.obtener_versus(current_user.id)
-
-
-# --- ENDPOINTS DE AMISTADES (el Versus solo incluye amigos aceptados) ---
-@app.get("/api/v1/amigos", response_model=Amigos, tags=["Versus"])
-def listar_amigos(current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    return friends_service.listar(current_user.id)
-
-
-@app.post("/api/v1/amigos/solicitudes", tags=["Versus"])
-def enviar_solicitud_amistad(datos: SolicitudAmistadEntrada, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    resultado = friends_service.enviar_solicitud(current_user.id, datos.usuario)
-    mensaje = "Ya sois amigos: tenía una solicitud tuya pendiente." if resultado == "aceptada" else "Solicitud enviada."
-    return {"status": resultado, "message": mensaje}
-
-
-@app.post("/api/v1/amigos/solicitudes/{solicitud_id}/aceptar", tags=["Versus"])
-def aceptar_solicitud_amistad(solicitud_id: int, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    if not friends_service.aceptar_solicitud(current_user.id, solicitud_id):
-        raise HTTPException(status_code=404, detail="Solicitud no encontrada")
-    return {"status": "ok", "message": "Solicitud aceptada"}
-
-
-@app.delete("/api/v1/amigos/solicitudes/{solicitud_id}", tags=["Versus"])
-def borrar_solicitud_amistad(solicitud_id: int, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    if not friends_service.borrar_solicitud(current_user.id, solicitud_id):
-        raise HTTPException(status_code=404, detail="Solicitud no encontrada")
-    return {"status": "ok", "message": "Solicitud eliminada"}
-
-
-@app.delete("/api/v1/amigos/{amigo_id}", tags=["Versus"])
-def eliminar_amigo(amigo_id: int, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    if not friends_service.eliminar_amigo(current_user.id, amigo_id):
-        raise HTTPException(status_code=404, detail="Amigo no encontrado")
-    return {"status": "ok", "message": "Amigo eliminado"}
