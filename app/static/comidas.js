@@ -206,7 +206,37 @@
         return a.por100;
     }
 
+    // Ingredientes de un plato en la hoja del «+»: se pueden cambiar o quitar antes de añadirlo (el plato no cambia)
+    function filasIngredientes(lista) {
+        return lista.filter(i => i.calorias != null).map(i => {
+            const u = !!(i.unidad && i.cantidad);
+            const base = u ? i.cantidad : (i.cantidad_gramos || 0);
+            return { ...i, porUnidades: u, base, valor: r1(base),
+                     m0: { kcal: i.calorias, prot: i.proteinas || 0, carb: i.carbohidratos || 0, gras: i.grasas || 0 } };
+        });
+    }
+
+    function factorFila(f) { return f.base > 0 ? (parseFloat(f.valor) || 0) / f.base : 1; }
+
+    function ingredientesDeFilas(filas) {
+        return filas.map(f => {
+            const k = factorFila(f);
+            return {
+                nombre: f.nombre, unidad: f.porUnidades ? f.unidad : null,
+                cantidad: f.porUnidades ? Math.round(f.cantidad * k * 100) / 100 : null,
+                cantidad_gramos: r1((f.cantidad_gramos || 0) * k),
+                calorias: r1(f.m0.kcal * k), proteinas: r1(f.m0.prot * k), carbohidratos: r1(f.m0.carb * k), grasas: r1(f.m0.gras * k)
+            };
+        }).filter(i => i.calorias > 0 || i.proteinas > 0 || i.carbohidratos > 0 || i.grasas > 0 || i.cantidad_gramos > 0);
+    }
+
     function macrosDe(a) {
+        if (a.filas) {
+            return a.filas.reduce((s, f) => {
+                const k = factorFila(f);
+                return { kcal: s.kcal + f.m0.kcal * k, prot: s.prot + f.m0.prot * k, carb: s.carb + f.m0.carb * k, gras: s.gras + f.m0.gras * k };
+            }, { kcal: 0, prot: 0, carb: 0, gras: 0 });
+        }
         const porUnidades = a.racion || a.modo === "u";
         const f = porUnidades ? (parseFloat(a.cantidad) || 0) : (parseFloat(a.gramos) || 0) / 100;
         const base = porRacion(a);
@@ -352,6 +382,7 @@
             return nuevoAlimento({
                 nombre: a.nombre, origen: "receta", propia: false, racion: true, cantidad: 1, gramosRacion: a.gramos_racion,
                 ingredientes: a.ingredientes || null,
+                filas: a.ingredientes && a.ingredientes.length ? filasIngredientes(a.ingredientes) : null, verIngredientes: false,
                 por100: { kcal: a.calorias_100g, prot: a.proteinas_100g, carb: a.carbohidratos_100g, gras: a.grasas_100g }
             });
         }
@@ -439,6 +470,20 @@
                     ${comidas.length ? `<select id="ca-comida-${i}" onchange="cambiarComidaAlimento(${i}, this.value)" class="nx-input flex-1 min-w-0" aria-label="Elegir comida"
                         ${a.comida ? "" : 'style="border-color: rgb(var(--c-accent-2-text))"'}>${opcionesComida(a.comida)}</select>` : ""}
                 </div>
+                ${a.filas ? `
+                <button type="button" class="ca-chip" onclick="alternarIngredientesPlato(${i})">🧾 <span>${a.verIngredientes ? tr("Ocultar ingredientes") : tr("Cambiar ingredientes")}</span> (${a.filas.length})</button>
+                ${a.verIngredientes ? `
+                <div class="space-y-1.5">
+                    ${a.filas.map((f, n) => `
+                    <div class="flex items-center gap-2 text-xs">
+                        <span class="flex-1 min-w-0 truncate" translate="no">${esc(f.nombre)}</span>
+                        <input id="ca-ing-${i}-${n}" type="number" inputmode="decimal" min="0" step="any" value="${f.valor}" ${f.base > 0 ? "" : "disabled"}
+                               oninput="cambiarIngredientePlato(${i}, ${n}, this.value)" class="nx-input text-center font-semibold shrink-0" style="width: 4.5rem" aria-label="Cantidad">
+                        <span class="nx-muted shrink-0 truncate" style="width: 3.5rem" translate="no">${f.porUnidades ? esc(tr(f.unidad)) : "g"}</span>
+                        <button type="button" class="nx-muted px-1" onclick="quitarIngredientePlatoDia(${i}, ${n})" aria-label="Quitar">✕</button>
+                    </div>`).join("")}
+                    <p class="text-[10px] nx-muted">Solo para lo que apuntas hoy: el plato guardado no cambia.</p>
+                </div>` : ""}` : ""}
                 <div id="ca-macros-${i}" class="space-y-1.5">${lineaMacros(macrosDe(a))}</div>
             </div>`;
         }).join("");
@@ -478,7 +523,40 @@
     function cambiarGramosAlimento(i, valor) { hoja.alimentos[i].gramos = parseFloat(valor) || 0; refrescarAlimento(i); }
     function cambiarPor100(i, k, valor) { hoja.alimentos[i].por100[k] = parseFloat(valor) || 0; refrescarAlimento(i); }
     function cambiarNombreAlimento(i, valor) { hoja.alimentos[i].nombre = valor; actualizarResumen(); }
-    function cambiarCantidadReceta(i, valor) { hoja.alimentos[i].cantidad = parseFloat(valor) || 0; refrescarAlimento(i); }
+    function cambiarCantidadReceta(i, valor) {
+        const a = hoja.alimentos[i];
+        a.cantidad = parseFloat(valor) || 0;
+        if (a.filas) {
+            // Más raciones = más de cada ingrediente (partiendo de lo que haya en cada uno para una ración)
+            a.filas.forEach((f, n) => {
+                f.valor = r1((f.porRacion ?? f.base) * a.cantidad);
+                const campo = document.getElementById(`ca-ing-${i}-${n}`);
+                if (campo) campo.value = f.valor;
+            });
+        }
+        refrescarAlimento(i);
+    }
+
+    function alternarIngredientesPlato(i) {
+        const a = hoja.alimentos[i];
+        a.verIngredientes = !a.verIngredientes;
+        pintarListaAlimentos();
+    }
+
+    function cambiarIngredientePlato(i, n, valor) {
+        const a = hoja.alimentos[i];
+        const f = a.filas[n];
+        f.valor = valor;
+        // Lo que pones es para las raciones elegidas: así cambiar luego las raciones lo escala bien
+        f.porRacion = a.cantidad > 0 ? (parseFloat(valor) || 0) / a.cantidad : f.base;
+        refrescarAlimento(i);
+    }
+
+    function quitarIngredientePlatoDia(i, n) {
+        const a = hoja.alimentos[i];
+        a.filas.splice(n, 1);
+        pintarListaAlimentos();
+    }
 
     function cambiarComidaAlimento(i, valor) {
         hoja.alimentos[i].comida = valor;
@@ -505,7 +583,8 @@
         const n = hoja.alimentos.length;
         const sinComida = comidasDelDia().length > 0 && hoja.alimentos.some(a => !a.comida);
         const unidadOk = (a) => a.modo !== "u" || (a.unidadInfo && a.unidadInfo.unidad.trim() && (a.propia || !a.unidadInfo.nueva || a.unidadInfo.gramos > 0));
-        const validos = n > 0 && !sinComida && hoja.alimentos.every(a => (a.racion || a.modo === "u" ? a.cantidad : a.gramos) > 0 && a.nombre.trim() && unidadOk(a));
+        const validos = n > 0 && !sinComida && hoja.alimentos.every(a => (a.racion || a.modo === "u" ? a.cantidad : a.gramos) > 0 && a.nombre.trim() && unidadOk(a)
+            && (!a.filas || ingredientesDeFilas(a.filas).length > 0));
         btn.disabled = !validos;
         btn.textContent = sinComida ? tr("Elige la comida de cada alimento")
             : n === 1 ? tr("Añadir 1 alimento") : n ? tr(`Añadir ${n} alimentos`) : tr("Añadir");
@@ -581,13 +660,6 @@
         });
     }
 
-    function escalarIngredientes(lista, f) {
-        return lista.map(i => ({
-            ...i, cantidad_gramos: r1((i.cantidad_gramos || 0) * f), cantidad: i.cantidad ? Math.round(i.cantidad * f * 100) / 100 : null,
-            calorias: r1(i.calorias * f), proteinas: r1(i.proteinas * f), carbohidratos: r1(i.carbohidratos * f), grasas: r1(i.grasas * f)
-        }));
-    }
-
     async function guardarAlimentosDiario() {
         const btn = document.getElementById("ca-guardar");
         const error = document.getElementById("ca-error");
@@ -600,10 +672,10 @@
             const m = macrosDe(a);
             const porUnidad = !a.racion && a.modo === "u";
             const gramosUnidad = porUnidad ? parseFloat(a.unidadInfo.gramos) || null : null;
-            const gramos = a.racion ? (a.gramosRacion ? a.gramosRacion * a.cantidad : null)
+            const gramos = a.filas ? null : a.racion ? (a.gramosRacion ? a.gramosRacion * a.cantidad : null)
                 : porUnidad ? (gramosUnidad ? gramosUnidad * a.cantidad : null) : a.gramos;
             // Sin peso conocido, las raciones van en el nombre ("Lentejas · 1.5 raciones")
-            const nombre = a.racion && !a.gramosRacion && a.cantidad != 1 ? `${a.nombre.trim()} · ${a.cantidad} ${tr("raciones")}` : a.nombre.trim();
+            const nombre = a.racion && !a.filas && !a.gramosRacion && a.cantidad != 1 ? `${a.nombre.trim()} · ${a.cantidad} ${tr("raciones")}` : a.nombre.trim();
             try {
                 const res = await fetch(`${API_BASE}/diario/consumo?fecha=${encodeURIComponent(fecha)}`, {
                     method: "POST",
@@ -613,7 +685,7 @@
                         grasas: r1(m.gras), gramos: gramos ? r1(gramos) : null, comida: a.comida || null,
                         unidad: porUnidad ? a.unidadInfo.unidad.trim() : null, cantidad: porUnidad ? a.cantidad : null,
                         // Un plato con ingredientes los guarda (por las raciones comidas) para cambiarlos solo ese día
-                        ingredientes: a.racion && a.ingredientes ? escalarIngredientes(a.ingredientes, a.cantidad) : null,
+                        ingredientes: a.filas ? ingredientesDeFilas(a.filas) : null,
                         // Así el alimento queda en la despensa (las recetas no)
                         origen: a.racion ? "receta" : (a.origen || "propio")
                     })
@@ -957,6 +1029,7 @@
     Object.assign(window, {
         pintarEditorComidas, leerComidas, cambiarNumeroComidas, pintarRegistrosPorComida, comidasDelDia, comidaSugerida,
         abrirAnadirAlimentos, cerrarAnadirAlimentos, buscarAlimentoDiario, elegirAlimentoDiario, cambiarVistaAnadir,
+        alternarIngredientesPlato, cambiarIngredientePlato, quitarIngredientePlatoDia,
         anadirAlimentoPropio, cambiarGramosAlimento, cambiarCantidadReceta, cambiarPor100, cambiarNombreAlimento, cambiarComidaAlimento,
         cambiarRacionAlimento, cambiarUnidadNueva, cambiarPorUnidad, cantidadRegistro, textoUnidades,
         quitarAlimentoDiario, enfocarAlimento, guardarAlimentosDiario,
