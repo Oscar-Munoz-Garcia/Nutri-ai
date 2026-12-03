@@ -60,7 +60,8 @@ def test_recetas_aisladas_y_conservan_ingredientes(ana, luis):
 
     recetas_ana = client.get("/api/v1/recetas", headers=ana).json()
     assert len(recetas_ana) == 1
-    assert recetas_ana[0]["ingredientes"][1] == {"nombre": "Pollo", "cantidad_gramos": 150}
+    pollo = recetas_ana[0]["ingredientes"][1]
+    assert (pollo["nombre"], pollo["cantidad_gramos"]) == ("Pollo", 150)
     assert recetas_ana[0]["utensilios_necesarios"] == ["Sartén"]
     assert client.get("/api/v1/recetas", headers=luis).json() == []
 

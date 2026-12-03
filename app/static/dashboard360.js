@@ -1,4 +1,4 @@
-// Dashboard 360°: calendario de constancia, registro rápido por voz y modo cocina.
+// Dashboard 360°: calendario de constancia y modo cocina.
 // Usa API_BASE y el wrapper de fetch con JWT definidos en index.html.
 // Los colores salen de las variables CSS del tema (--color-1/2/3, --c-*, --zinc-*), así cambian con el modo claro/oscuro.
 (function () {
@@ -55,8 +55,6 @@
         .nx-overlay { position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; }
         .nx-sheet { width: 100%; max-width: 28rem; max-height: 90vh; overflow-y: auto; background: var(--nx-surface); color: var(--nx-text); border-radius: 1.5rem 1.5rem 0 0; padding: 1.25rem; border: 1px solid var(--nx-border); }
         @media (min-width: 640px) { .nx-overlay { align-items: center; } .nx-sheet { border-radius: 1.5rem; } }
-        .nx-mic { width: 4.5rem; height: 4.5rem; border-radius: 9999px; font-size: 1.8rem; background: var(--nx-surface-2); border: 2px solid var(--nx-accent); color: var(--nx-accent); }
-        .nx-mic.nx-on { background: var(--nx-accent); color: #fff; animation: nx-pulse 1.2s infinite; }
         @keyframes nx-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(73,198,212,.55); } 50% { box-shadow: 0 0 0 14px rgba(73,198,212,0); } }
         .nx-cook { position: fixed; inset: 0; z-index: 60; background: var(--nx-surface-2); color: var(--nx-text); overflow-y: auto; }
         .nx-step { border-radius: 1rem; padding: 1rem; border: 1px solid var(--nx-border); background: var(--nx-surface); opacity: .55; }
@@ -118,7 +116,7 @@
                 const fecha = `${mes.mes}-${String(dia).padStart(2, "0")}`;
                 const d = porFecha[fecha];
                 if (!d) { celdas.push(`<div class="nx-cell nx-futuro" translate="no">${dia}</div>`); continue; }
-                const titulo = `${fechaDDMM(d.fecha)}: ${d.calorias} kcal · ${d.proteinas} g prot` +
+                const titulo = `${fechaDDMM(d.fecha)} (${d.plan}): ${d.calorias}/${Math.round(d.meta_calorias)} kcal · ${d.proteinas}/${Math.round(d.meta_proteinas)} g prot` +
                     (d.libre ? " · 🍽 día libre" : d.nivel === 3 ? " ✓ metas cumplidas" : d.nivel === 0 ? " · sin registros" : "");
                 const clases = ["nx-cell", "nx-dia"];
                 if (fecha === hoy) clases.push("nx-hoy");
@@ -127,6 +125,11 @@
                 celdas.push(`<button type="button" onclick="window.irADiaDiario && irADiaDiario('${fecha}')" class="${clases.join(" ")}" data-n="${d.libre ? "libre" : d.nivel}" title="${esc(titulo)}" aria-label="${esc(fechaDDMM(fecha))}" translate="no">${dia}</button>`);
             }
             const esMesActual = mes.mes === mesDe(hoy);
+            // La meta es la del plan de cada día: arriba sale la del día que estás viendo en el Diario
+            const visto = porFecha[diario || hoy];
+            const metaCal = visto ? visto.meta_calorias : data.meta_calorias;
+            const metaProt = visto ? visto.meta_proteinas : data.meta_proteinas;
+            const planVisto = visto ? visto.plan : null;
 
             cont.innerHTML = `
                 <div class="nx-card space-y-4">
@@ -135,7 +138,7 @@
                             <span class="text-[10px] uppercase tracking-widest nx-muted">Calendario de constancia</span>
                             <h2 class="font-display font-semibold text-lg">🔥 ${data.racha_actual} ${data.racha_actual === 1 ? "día" : "días"} de racha</h2>
                         </div>
-                        <span class="text-[10px] nx-muted text-right">Meta: ${Math.round(data.meta_calorias)} kcal ±10%<br>y ${Math.round(data.meta_proteinas)} g proteína ±10%</span>
+                        <span class="text-[10px] nx-muted text-right">${planVisto ? `<strong translate="no">${esc(planVisto)}</strong><br>` : ""}<span>Meta: ${Math.round(metaCal)} kcal ±10%</span><br><span>y ${Math.round(metaProt)} g proteína ±10%</span></span>
                     </div>
                     <div class="flex items-center justify-between">
                         <button type="button" class="nx-mes-nav" onclick="moverMesConstancia(-1)" title="Mes anterior" aria-label="Mes anterior">◀</button>
@@ -146,14 +149,18 @@
                         ${(ingles ? CABECERA_SEMANA_EN : CABECERA_SEMANA).map(d => `<span class="nx-mes-cab" translate="no">${d}</span>`).join("")}
                         ${celdas.join("")}
                     </div>
-                    <div class="flex flex-wrap items-center justify-end gap-1.5 text-[10px] nx-muted">
-                        <span>Sin datos</span>
-                        <div class="nx-cell" data-n="0"></div><div class="nx-cell" data-n="1"></div>
-                        <div class="nx-cell" data-n="2"></div><div class="nx-cell" data-n="3"></div>
-                        <span>Ambas metas</span>
-                        <div class="nx-cell ml-2" data-n="libre"></div><span>Día libre</span>
-                        <div class="nx-cell ml-2" style="background: var(--nx-accent)"></div><span>Hoy</span>
-                        <div class="nx-cell ml-2" style="background: #f5a524"></div><span>Día que ves</span>
+                    <div class="space-y-1.5 text-[10px] nx-muted">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <span>Sin datos</span>
+                            <div class="nx-cell nx-ley" data-n="0"></div><div class="nx-cell nx-ley" data-n="1"></div>
+                            <div class="nx-cell nx-ley" data-n="2"></div><div class="nx-cell nx-ley" data-n="3"></div>
+                            <span>Ambas metas</span>
+                        </div>
+                        <div class="flex items-center justify-end gap-1.5">
+                            <div class="nx-cell nx-ley" style="background: var(--nx-accent)"></div><span>Hoy</span>
+                            <div class="nx-cell nx-ley ml-2" style="background: #f5a524"></div><span>Día que ves</span>
+                            <div class="nx-cell nx-ley ml-2" data-n="libre"></div><span>Día libre</span>
+                        </div>
                     </div>
                     <div class="grid grid-cols-3 gap-2 text-center">
                         <div class="nx-stat"><span class="block text-lg font-bold">${data.mejor_racha}</span><span class="text-[10px] nx-muted">Mejor racha</span></div>
@@ -164,174 +171,6 @@
         } catch (e) {
             console.error("Error cargando racha", e);
             cont.innerHTML = "";
-        }
-    }
-
-    // ---------- REGISTRO RÁPIDO POR VOZ ----------
-    const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let reconocedor = null;
-    let itemsPendientes = [];
-    let comidaRapida = null; // comida del plan a la que va el registro (comidas.js)
-
-    function abrirRegistroRapido() {
-        cerrar("nx-quick");
-        const ov = document.createElement("div");
-        ov.id = "nx-quick";
-        ov.className = "nx-overlay";
-        ov.onclick = (e) => { if (e.target === ov) cerrarRegistroRapido(); };
-        ov.innerHTML = `
-            <div class="nx-sheet space-y-4">
-                <div class="flex justify-between items-center">
-                    <h3 class="font-display font-semibold text-base">Registro rápido</h3>
-                    <button class="nx-muted text-lg" onclick="cerrarRegistroRapido()" aria-label="Cerrar">✕</button>
-                </div>
-                <div class="flex flex-col items-center gap-2">
-                    <button id="nx-mic" class="nx-mic" ${Reconocimiento ? "" : "disabled"} onclick="alternarDictado()" aria-label="Dictar">🎙</button>
-                    <span id="nx-mic-estado" class="text-[11px] nx-muted text-center">
-                        ${Reconocimiento ? "Pulsa y dicta, por ejemplo: «Desayuno: 3 huevos cocidos y 80g de avena»" : "Tu navegador no admite dictado por voz; escríbelo abajo."}
-                    </span>
-                </div>
-                <textarea id="nx-texto" rows="2" class="nx-input" placeholder="Desayuno: 3 huevos cocidos y 80g de avena"></textarea>
-                <button id="nx-interpretar" class="nx-btn nx-btn-primary w-full" onclick="interpretarRegistroRapido()">Calcular macros</button>
-                <div id="nx-preview" class="space-y-2"></div>
-            </div>`;
-        document.body.appendChild(ov);
-        if (Reconocimiento) alternarDictado();
-    }
-
-    function cerrarRegistroRapido() {
-        if (reconocedor) { reconocedor.onend = null; reconocedor.stop(); reconocedor = null; }
-        cerrar("nx-quick");
-    }
-
-    function alternarDictado() {
-        const mic = document.getElementById("nx-mic");
-        const estado = document.getElementById("nx-mic-estado");
-        if (reconocedor) { reconocedor.stop(); return; }
-
-        reconocedor = new Reconocimiento();
-        reconocedor.lang = window.idiomaActual?.() === "en" ? "en-US" : "es-ES";
-        reconocedor.interimResults = true;
-        reconocedor.continuous = false;
-        let textoFinal = "";
-
-        reconocedor.onresult = (ev) => {
-            let provisional = "";
-            for (let i = ev.resultIndex; i < ev.results.length; i++) {
-                const r = ev.results[i];
-                if (r.isFinal) textoFinal += r[0].transcript;
-                else provisional += r[0].transcript;
-            }
-            document.getElementById("nx-texto").value = (textoFinal + provisional).trim();
-        };
-        reconocedor.onerror = (ev) => {
-            estado.textContent = ev.error === "not-allowed" ? "Permiso de micrófono denegado." : "No te he entendido, prueba otra vez.";
-        };
-        reconocedor.onend = () => {
-            mic?.classList.remove("nx-on");
-            reconocedor = null;
-            if (textoFinal.trim()) {
-                estado.textContent = "Revisa el texto o pulsa el micro para repetir.";
-                interpretarRegistroRapido();
-            }
-        };
-        mic.classList.add("nx-on");
-        estado.textContent = "Escuchando…";
-        reconocedor.start();
-    }
-
-    async function interpretarRegistroRapido() {
-        const texto = document.getElementById("nx-texto").value.trim();
-        const btn = document.getElementById("nx-interpretar");
-        const preview = document.getElementById("nx-preview");
-        if (!texto) return;
-        btn.disabled = true;
-        btn.textContent = "Calculando…";
-        try {
-            const res = await fetch(`${API_BASE}/diario/interpretar`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ texto })
-            });
-            if (!res.ok) throw new Error(res.status);
-            const data = await res.json();
-            itemsPendientes = data.items;
-            comidaRapida = window.comidaSugerida ? comidaSugerida(data.comida) : null;
-            renderizarPreview(data.avisos);
-        } catch (e) {
-            preview.innerHTML = '<p class="text-[11px] text-rose-400 text-center">No se pudo interpretar el texto.</p>';
-        } finally {
-            btn.disabled = false;
-            btn.textContent = "Calcular macros";
-        }
-    }
-
-    function renderizarPreview(avisos = []) {
-        const preview = document.getElementById("nx-preview");
-        const origen = { despensa: "📦 despensa", ia: "✨ estimado IA", sin_estimar: "⚠ rellena a mano" };
-        const campo = (i, k, v) => `<input type="number" step="0.1" min="0" value="${v}" data-i="${i}" data-k="${k}" class="nx-input text-center !px-1" oninput="editarItemRapido(this)">`;
-        const comidas = window.comidasDelDia ? comidasDelDia() : [];
-        preview.innerHTML = `
-            ${itemsPendientes.length && comidas.length ? `
-                <label class="flex items-center gap-2 text-[11px] nx-muted">Añadir a
-                    <select class="nx-input flex-1" onchange="elegirComidaRapida(this.value)">
-                        ${comidas.map(c => `<option value="${esc(c)}" ${c === comidaRapida ? "selected" : ""}>${esc(c)}</option>`).join("")}
-                    </select>
-                </label>` : ""}
-            ${avisos.map(a => `<p class="text-[10px] nx-muted text-center">${esc(a)}</p>`).join("")}
-            ${itemsPendientes.map((it, i) => `
-                <div class="nx-stat space-y-2">
-                    <div class="flex justify-between items-center gap-2">
-                        <input value="${esc(it.nombre)}" data-i="${i}" data-k="nombre" class="nx-input font-semibold" oninput="editarItemRapido(this)">
-                        <button class="nx-muted text-sm px-1" onclick="quitarItemRapido(${i})" aria-label="Quitar">✕</button>
-                    </div>
-                    <div class="grid grid-cols-4 gap-1.5 text-[9px] nx-muted text-center">
-                        <label>kcal${campo(i, "calorias", it.calorias)}</label>
-                        <label>Prot${campo(i, "proteinas", it.proteinas)}</label>
-                        <label>Carbs${campo(i, "carbohidratos", it.carbohidratos)}</label>
-                        <label>Grasas${campo(i, "grasas", it.grasas)}</label>
-                    </div>
-                    <span class="text-[9px] nx-muted">${origen[it.origen] || ""}</span>
-                </div>`).join("")}
-            ${itemsPendientes.length ? `<button id="nx-guardar" class="nx-btn nx-btn-primary w-full" onclick="guardarRegistroRapido()">Guardar ${itemsPendientes.length} en el diario</button>` : ""}`;
-    }
-
-    function editarItemRapido(input) {
-        const it = itemsPendientes[+input.dataset.i];
-        it[input.dataset.k] = input.dataset.k === "nombre" ? input.value : (parseFloat(input.value) || 0);
-    }
-
-    function elegirComidaRapida(comida) {
-        comidaRapida = comida;
-    }
-
-    function quitarItemRapido(i) {
-        itemsPendientes.splice(i, 1);
-        renderizarPreview();
-    }
-
-    async function guardarRegistroRapido() {
-        const btn = document.getElementById("nx-guardar");
-        btn.disabled = true;
-        try {
-            for (const it of itemsPendientes) {
-                // Se guarda en el día que se está viendo en el Diario (hoy, ayer o cualquier fecha)
-                const fecha = typeof window.fechaDiario === "function" ? window.fechaDiario() : "";
-                const res = await fetch(`${API_BASE}/diario/consumo${fecha ? `?fecha=${encodeURIComponent(fecha)}` : ""}`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        nombre: it.nombre, calorias: it.calorias, proteinas: it.proteinas,
-                        carbohidratos: it.carbohidratos, grasas: it.grasas, comida: comidaRapida
-                    })
-                });
-                if (!res.ok) throw new Error(res.status);
-            }
-            cerrarRegistroRapido();
-            if (typeof cargarResumenDiario === "function") cargarResumenDiario();
-        } catch (e) {
-            btn.disabled = false;
-            btn.textContent = "Error al guardar, reintentar";
         }
     }
 
@@ -508,22 +347,8 @@
 
     function cerrar(id) { document.getElementById(id)?.remove(); }
 
-    // Botón flotante de registro rápido
-    function crearFab() {
-        if (document.getElementById("nx-fab")) return;
-        const fab = document.createElement("button");
-        fab.id = "nx-fab";
-        fab.className = "nx-fab";
-        fab.title = "Registro rápido por voz";
-        fab.setAttribute("aria-label", "Registro rápido por voz");
-        fab.textContent = "🎙";
-        fab.onclick = abrirRegistroRapido;
-        document.body.appendChild(fab);
-    }
-
     Object.assign(window, {
-        cargarRacha, moverMesConstancia, abrirRegistroRapido, cerrarRegistroRapido, alternarDictado, interpretarRegistroRapido,
-        editarItemRapido, elegirComidaRapida, quitarItemRapido, guardarRegistroRapido,
+        cargarRacha, moverMesConstancia,
         abrirModoCocina, cerrarModoCocina, marcarIngrediente, irAPaso, iniciarTemporizador, quitarTemporizador
     });
 
@@ -537,6 +362,5 @@
         };
     }
 
-    crearFab();
     cargarRacha();
 })();

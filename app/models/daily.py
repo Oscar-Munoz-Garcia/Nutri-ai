@@ -1,6 +1,8 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
+from app.models.recipe import IngredienteReceta
+
 
 class ObjetivosMacros(BaseModel):
     calorias_objetivo: float = Field(default=2200.0, description="Objetivo diario de calorías")
@@ -20,6 +22,9 @@ class RegistroConsumo(BaseModel):
     gramos: Optional[float] = Field(default=None, gt=0, lt=10000, description="Gramos consumidos, si se añadió por peso")
     unidad: Optional[str] = Field(default=None, max_length=30, description="Unidad de la ración si se apuntó por unidades (huevo, cucharada...)")
     cantidad: Optional[float] = Field(default=None, gt=0, lt=1000, description="Cuántas unidades, si se apuntó por unidades")
+    ingredientes: Optional[List[IngredienteReceta]] = Field(
+        default=None, max_length=60,
+        description="Plato con ingredientes: sus macros suman los del registro; cambiarlos solo afecta a este día")
     origen: Optional[str] = Field(default=None, max_length=20,
                                   description="Solo al registrar: 'receta' no toca la despensa; cualquier otro valor "
                                               "guarda el alimento en la despensa con sus macros por 100 g o por unidad")

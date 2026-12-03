@@ -292,7 +292,6 @@
                     <h1 class="font-display font-bold text-base tracking-tight text-zinc-100 uppercase">
                         NUTRI<span class="text-matcha">.AI</span> <span class="font-mono text-[10px] text-zinc-500 font-normal">v1.2</span>
                     </h1>
-                    <p class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest">Digital Studio // Multiusuario</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
@@ -317,7 +316,7 @@
                 01 / Diario
             </button>
             <button onclick="cambiarPestana('sec-recetas')" id="nav-sec-recetas" class="nav-btn flex-1 py-2 text-zinc-400 hover:text-zinc-200 transition whitespace-nowrap px-2">
-                02 / Recetas
+                02 / Platos
             </button>
             <button onclick="cambiarPestana('sec-despensa')" id="nav-sec-despensa" class="nav-btn flex-1 py-2 text-zinc-400 hover:text-zinc-200 transition whitespace-nowrap px-2">
                 03 / Despensa
@@ -371,9 +370,8 @@
                         <span class="font-mono text-xs text-zinc-500">kcal</span>
                     </div>
                     <div class="text-right border-l border-panelBorder pl-4">
-                        <span id="lbl-cal-rest" class="font-mono text-[10px] text-zinc-400 uppercase tracking-wider block">Faltan / Meta</span>
-                        <div id="caja-cal-rest" class="font-mono text-lg font-bold text-amberAccent">
-                            <span id="txt-cal-rest">0</span> <span class="text-xs text-zinc-500 font-normal">kcal</span>
+                        <div id="caja-cal-rest" class="font-mono text-lg font-bold text-amberAccent pt-3">
+                            <span id="txt-cal-rest">0</span> <span class="text-xs text-zinc-500 font-normal">kcal</span> <span id="lbl-cal-rest" class="text-xs font-normal">restantes</span>
                         </div>
                         <span id="txt-cal-obj-lbl" class="font-mono text-[10px] text-zinc-500">de 2200 kcal</span>
                     </div>
@@ -457,87 +455,24 @@
             </div>
         </section>
 
-        <!-- PESTAÑA 02: RECETAS CON CREADOR Y INGREDIENTES DE DESPENSA -->
+        <!-- PESTAÑA 02: PLATOS (con ingredientes o con macros a mano; platos.js) -->
         <section id="sec-recetas" class="tab-content hidden space-y-6">
             <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-4">
                 <div class="flex justify-between items-center pb-2 border-b border-panelBorder">
                     <div>
-                        <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">CATÁLOGO EDITORIAL</span>
-                        <h2 class="font-display font-semibold text-lg text-zinc-100">Recetas & Preparación</h2>
+                        <span class="font-mono text-[9px] text-zinc-500 uppercase tracking-widest block">TUS PLATOS ELABORADOS</span>
+                        <h2 class="font-display font-semibold text-lg text-zinc-100">Platos</h2>
                     </div>
-                    <button onclick="toggleFormReceta()" class="font-mono text-[10px] bg-matcha hover:bg-lime-400 text-black px-3 py-1.5 rounded font-semibold transition uppercase">
-                        + Nueva
+                    <button onclick="abrirPlato()" class="font-mono text-[10px] bg-matcha hover:bg-lime-400 text-black px-3 py-1.5 rounded font-semibold transition uppercase">
+                        + Plato
                     </button>
                 </div>
 
-                <!-- Formulario Crear Receta con Selección de Despensa -->
-                <form id="recetaForm" class="hidden space-y-3 pt-3 border-t border-panelBorder">
-                    <div>
-                        <label class="font-mono text-[10px] text-zinc-400 block mb-1">Nombre de la Receta</label>
-                        <input type="text" id="rec-nombre" placeholder="Ej: Bowl de Avena y Proteína" required class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-sans focus:outline-none focus:border-matcha">
-                    </div>
+                <p class="font-mono text-[10px] text-zinc-500 leading-relaxed">Crea tus platos sumando sus ingredientes (pollo, arroz, aceite… con sus cantidades) o poniendo sus macros a mano. Luego los añades al Diario desde el «+» y puedes cambiar sus ingredientes solo ese día.</p>
 
-                    <!-- SELECTOR DE INGREDIENTES DE LA DESPENSA VIRTUAL -->
-                    <div class="space-y-2 p-3 bg-canvas rounded-xl border border-panelBorder">
-                        <span class="text-matcha font-mono text-[10px] uppercase font-semibold block tracking-wider">Añadir desde Despensa Virtual</span>
-                        <div class="flex gap-2">
-                            <select id="select-ingrediente-pantry" class="flex-1 bg-panel border border-panelBorder text-zinc-200 text-xs px-2.5 py-2 rounded focus:outline-none focus:border-matcha font-mono">
-                                <option value="">-- Seleccionar de despensa --</option>
-                            </select>
-                            <input type="number" id="cant-ingrediente-g" placeholder="Gramos" class="w-24 bg-panel border border-panelBorder text-zinc-200 text-xs px-2 py-2 rounded font-mono focus:outline-none focus:border-matcha">
-                            <button type="button" onclick="sumarIngredienteAReceta()" class="px-3 py-2 bg-matcha/20 text-matcha border border-matcha/40 text-xs rounded font-mono hover:bg-matcha hover:text-black font-semibold transition">
-                                + Sumar
-                            </button>
-                        </div>
-                        <p id="rec-ingredientes-preview" class="font-mono text-[10px] text-zinc-400 hidden"></p>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="font-mono text-[10px] text-zinc-400 block mb-1">Calorías (kcal)</label>
-                            <input type="number" step="0.1" id="rec-cal" placeholder="350" required class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-mono focus:outline-none focus:border-matcha">
-                        </div>
-                        <div>
-                            <label class="font-mono text-[10px] text-zinc-400 block mb-1">Proteínas (g)</label>
-                            <input type="number" step="0.1" id="rec-prot" placeholder="30" required class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-mono focus:outline-none focus:border-matcha">
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="font-mono text-[10px] text-zinc-400 block mb-1">Carbohidratos (g)</label>
-                            <input type="number" step="0.1" id="rec-carb" placeholder="40" required class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-mono focus:outline-none focus:border-matcha">
-                        </div>
-                        <div>
-                            <label class="font-mono text-[10px] text-zinc-400 block mb-1">Grasas (g)</label>
-                            <input type="number" step="0.1" id="rec-gras" placeholder="8" required class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-mono focus:outline-none focus:border-matcha">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="font-mono text-[10px] text-zinc-400 block mb-1">Utensilios (separados por coma)</label>
-                        <input type="text" id="rec-utensilios" placeholder="Air Fryer, Sartén" class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-sans focus:outline-none focus:border-matcha">
-                    </div>
-                    <div>
-                        <label class="font-mono text-[10px] text-zinc-400 block mb-1">Descripción</label>
-                        <input type="text" id="rec-desc" placeholder="Instrucciones breves..." class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-sans focus:outline-none focus:border-matcha">
-                    </div>
-                    <div class="grid grid-cols-3 gap-2">
-                        <div class="col-span-2">
-                            <label class="font-mono text-[10px] text-zinc-400 block mb-1">Pasos (uno por línea, "5 min" crea temporizador)</label>
-                            <textarea id="rec-pasos" rows="3" placeholder="Hervir el arroz 20 min&#10;Dorar el pollo 8 min" class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-sans focus:outline-none focus:border-matcha"></textarea>
-                        </div>
-                        <div>
-                            <label class="font-mono text-[10px] text-zinc-400 block mb-1">Tiempo (min)</label>
-                            <input type="number" id="rec-tiempo" value="15" min="1" class="w-full bg-canvas border border-panelBorder text-zinc-200 text-xs rounded px-3 py-2 font-mono focus:outline-none focus:border-matcha">
-                        </div>
-                    </div>
-                    <button type="submit" id="btnGuardarReceta" class="w-full py-2 bg-matcha hover:bg-lime-400 text-black font-semibold font-mono text-xs rounded transition uppercase">
-                        Guardar Receta
-                    </button>
-                </form>
-
-                <!-- Listado de Recetas -->
+                <!-- Listado de Platos (platos.js) -->
                 <div id="recetasList" class="space-y-4 pt-2">
-                    <p class="font-mono text-[11px] text-center text-zinc-500 py-4">Cargando recetas...</p>
+                    <p class="font-mono text-[11px] text-center text-zinc-500 py-4">Cargando platos...</p>
                 </div>
             </div>
         </section>
@@ -670,8 +605,12 @@
 
                     <!-- Calculadora automática: datos del perfil (peso, altura, edad, actividad, pasos y objetivo) -->
                     <div id="campo-info-mifflin" class="space-y-2 hidden">
+                        <label class="flex items-center justify-between gap-3">
+                            <span class="text-zinc-400 text-[10px] leading-snug">Pasos de los días con este plan<br><span class="text-zinc-500">Vacío = los de tu perfil</span></span>
+                            <input type="number" id="plan-pasos" min="0" max="100000" step="500" inputmode="numeric" oninput="programarCalculoAutomatico()" class="w-28 bg-canvas border border-panelBorder text-zinc-200 px-3 py-2 rounded text-right focus:outline-none focus:border-matcha">
+                        </label>
                         <div id="calculo-automatico" class="p-3 bg-panel border border-panelBorder rounded-xl text-zinc-300 text-[10px] leading-relaxed space-y-1"></div>
-                        <p class="text-zinc-500 text-[10px] leading-relaxed">Se recalcula solo cuando cambias tu peso, tus pasos o tu objetivo en el perfil. <button type="button" onclick="cambiarPestana('sec-cuenta')" class="text-matcha underline">Ir a mi perfil</button></p>
+                        <p class="text-zinc-500 text-[10px] leading-relaxed">Se recalcula solo cuando cambias tu peso, tus pasos o tu objetivo en el perfil. Si los días de este plan andas distinto (por ejemplo, menos los de entreno), pon aquí sus pasos. <button type="button" onclick="cambiarPestana('sec-cuenta')" class="text-matcha underline">Ir a mi perfil</button></p>
                     </div>
 
                     <div data-editor-comidas id="plan-comidas"></div>
@@ -948,8 +887,6 @@
     <!-- JAVASCRIPT PRINCIPAL -->
     <script>
         const API_BASE = "/api/v1";
-        let listaPantryCache = [];
-        let ingredientesRecetaActual = [];
         let chartInstance = null;
         let chartDonutInstance = null;
         let chartPesoInstance = null;
@@ -1229,7 +1166,7 @@
 
             if (secId === 'sec-inicio') cargarResumenDiario();
             if (secId === 'sec-despensa') { cargarDespensa(); cargarRecetasPlanificables(); }
-            if (secId === 'sec-recetas') { cargarRecetas(); popularSelectPantryRecetas(); }
+            if (secId === 'sec-recetas') cargarRecetas();
             if (secId === 'sec-perfil') { cerrarFormPlan(); cargarPerfil(); cargarPlanes(); cargarGraficasTendencia(); cargarTDEE(); }
             const enCuenta = secId === 'sec-cuenta';
             document.getElementById("btn-perfil-cabecera").classList.toggle("text-matcha", enCuenta);
@@ -1417,6 +1354,7 @@
                             <span class="text-[9px] text-zinc-400 border border-panelBorder px-1.5 py-0.5 rounded uppercase whitespace-nowrap">${NOMBRE_MODO[p.modo] || NOMBRE_MODO.manual_macros}</span>
                         </div>
                         <span class="text-[10px] text-zinc-400">${Math.round(p.calorias_objetivo)} kcal · P ${p.proteinas_objetivo}g · C ${p.carbohidratos_objetivo}g · G ${p.grasas_objetivo}g</span>
+                        ${p.modo === "mifflin_st_jeor" && p.pasos_diarios != null ? `<span class="block text-[10px] text-zinc-500">👣 <span translate="no">${p.pasos_diarios.toLocaleString("es-ES")}</span> <span>pasos en estos días</span></span>` : ""}
                         <span class="block text-[10px] text-zinc-500 truncate">🍽 ${p.comidas.length} · ${p.comidas.map(c => `<span>${escaparHtml(c)}</span>`).join(", ")}</span>
                     </div>
                     <div class="flex gap-2 shrink-0">
@@ -1470,6 +1408,8 @@
             document.getElementById("plan-gras").value = base ? base.grasas_objetivo : "";
             document.getElementById("plan-kcal-exactas").value = base ? Math.round(base.calorias_objetivo) : "";
             document.getElementById("plan-cal-tot").value = base ? Math.round(base.calorias_objetivo) : "";
+            document.getElementById("plan-pasos").value = plan && plan.pasos_diarios != null ? plan.pasos_diarios : "";
+            document.getElementById("plan-pasos").placeholder = perfilActual?.pasos_diarios ?? "";
             ordenEdicionExactos = ["kcal", "prot", "carb"];
             avisoExactos("");
             if (modoPorcentaje) porcentajesDesdeGramos();
@@ -1509,10 +1449,23 @@
             document.getElementById("reparto-calorias").textContent = kcal > 0 ? `${Math.round(kcal)} kcal · P ${r.prot}g · C ${r.carb}g · G ${r.gras}g` : "";
         }
 
+        function pasosDelPlan() {
+            const v = document.getElementById("plan-pasos")?.value.trim();
+            const n = parseInt(v, 10);
+            return v && !isNaN(n) && n >= 0 ? Math.min(n, 100000) : null;
+        }
+
+        let temporizadorCalculo = null;
+        function programarCalculoAutomatico() {
+            clearTimeout(temporizadorCalculo);
+            temporizadorCalculo = setTimeout(cargarCalculoAutomatico, 300);
+        }
+
         async function cargarCalculoAutomatico() {
             const cont = document.getElementById("calculo-automatico");
+            const pasos = pasosDelPlan();
             try {
-                const res = await fetch(`${API_BASE}/perfil/calculo`);
+                const res = await fetch(`${API_BASE}/perfil/calculo${pasos != null ? `?pasos=${pasos}` : ""}`);
                 if (!res.ok) throw new Error(res.status);
                 const c = calculoAutomatico = await res.json();
                 const o = c.objetivos;
@@ -1557,6 +1510,7 @@
                 nombre: plan && plan.es_principal && nombre === nombrePlan(plan) ? plan.nombre : nombre,
                 modo,
                 ...metasDelFormulario(modo),
+                pasos_diarios: modo === "mifflin_st_jeor" ? pasosDelPlan() : null,
                 comidas: leerComidas("plan-comidas")
             };
             const error = document.getElementById("plan-error");
@@ -1711,7 +1665,6 @@
                 document.getElementById("txt-cal-tot").innerText = data.calorias_totales;
                 document.getElementById("txt-cal-obj-lbl").innerText = `de ${o.calorias_objetivo} kcal`;
                 const excesoCal = pintarMeta("cal", data.calorias_totales, o.calorias_objetivo, "");
-                document.getElementById("lbl-cal-rest").innerText = excesoCal ? "De más / Meta" : "Faltan / Meta";
                 document.getElementById("caja-cal-rest").classList.toggle("text-amberAccent", !excesoCal);
                 document.getElementById("caja-cal-rest").classList.toggle("text-rose-400", excesoCal);
 
@@ -1764,139 +1717,6 @@
                 console.error("Error al eliminar consumo:", e);
             }
         }
-
-        // --- CREADOR DE RECETAS DESDE DESPENSA ---
-        async function popularSelectPantryRecetas() {
-            try {
-                const res = await fetch(`${API_BASE}/despensa`);
-                listaPantryCache = await res.json();
-                const select = document.getElementById("select-ingrediente-pantry");
-                if (!select) return;
-
-                select.innerHTML = `<option value="">-- Seleccionar de despensa --</option>` + 
-                    listaPantryCache.filter(i => i.calorias_100g || i.proteinas_100g || i.carbohidratos_100g || i.grasas_100g)
-                        .map(i => `<option value="${i.id}">${escaparHtml(i.nombre)}</option>`).join("");
-            } catch (e) {
-                console.error("Error cargando opciones de despensa para receta", e);
-            }
-        }
-
-        function sumarIngredienteAReceta() {
-            const select = document.getElementById("select-ingrediente-pantry");
-            const idItem = select.value;
-            const gramos = parseFloat(document.getElementById("cant-ingrediente-g").value) || 0;
-
-            if (!idItem || gramos <= 0) {
-                alert("Selecciona un ingrediente de tu despensa e indica la cantidad en gramos.");
-                return;
-            }
-
-            const item = listaPantryCache.find(i => i.id === idItem);
-            if (!item) return;
-
-            const f = gramos / 100.0;
-            const inputCal = document.getElementById("rec-cal");
-            const inputProt = document.getElementById("rec-prot");
-            const inputCarb = document.getElementById("rec-carb");
-            const inputGras = document.getElementById("rec-gras");
-
-            inputCal.value = Math.round(((parseFloat(inputCal.value) || 0) + (item.calorias_100g * f)) * 10) / 10;
-            inputProt.value = Math.round(((parseFloat(inputProt.value) || 0) + (item.proteinas_100g * f)) * 10) / 10;
-            inputCarb.value = Math.round(((parseFloat(inputCarb.value) || 0) + (item.carbohidratos_100g * f)) * 10) / 10;
-            inputGras.value = Math.round(((parseFloat(inputGras.value) || 0) + (item.grasas_100g * f)) * 10) / 10;
-
-            // Guardamos el ingrediente para que la lista de la compra sepa qué pide la receta
-            ingredientesRecetaActual.push({ nombre: item.nombre, cantidad_gramos: gramos });
-            actualizarPreviewIngredientes();
-
-            document.getElementById("cant-ingrediente-g").value = "";
-            select.value = "";
-        }
-
-        function actualizarPreviewIngredientes() {
-            const preview = document.getElementById("rec-ingredientes-preview");
-            if (!preview) return;
-            preview.classList.toggle("hidden", ingredientesRecetaActual.length === 0);
-            preview.innerText = "Ingredientes: " + ingredientesRecetaActual.map(i => `${i.nombre} (${i.cantidad_gramos}g)`).join(", ");
-        }
-
-        async function cargarRecetas() {
-            try {
-                const res = await fetch(`${API_BASE}/recetas`);
-                const data = await res.json();
-                const container = document.getElementById("recetasList");
-                if (data.length === 0) {
-                    container.innerHTML = '<p class="font-mono text-[11px] text-center text-zinc-500 py-4">Sin recetas registradas.</p>';
-                    return;
-                }
-                container.innerHTML = data.map(r => `
-                    <div class="p-4 bg-canvas border-l-2 border-l-matcha border border-panelBorder rounded-xl space-y-3">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h4 class="font-display font-bold text-sm text-zinc-100" translate="no">${r.nombre}</h4>
-                                <p class="text-[11px] text-zinc-400 mt-0.5">${r.descripcion || 'Sin descripción'}</p>
-                            </div>
-                            <span class="font-mono text-xs bg-matchaDark text-matcha border border-matcha/30 px-2 py-0.5 rounded font-semibold">${r.calorias_totales} kcal</span>
-                        </div>
-                        <div class="flex gap-3 font-mono text-[10px] text-zinc-400 border-t border-panelBorder pt-2">
-                            <span>PROT: <strong class="text-zinc-200">${r.proteinas_totales}g</strong></span>
-                            <span>CARBS: <strong class="text-zinc-200">${r.carbohidratos_totales}g</strong></span>
-                            <span>GRASAS: <strong class="text-zinc-200">${r.grasas_totales}g</strong></span>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="abrirModoCocina('${r.id}')" class="flex-1 py-2 bg-panel border border-panelBorder hover:border-matcha text-zinc-200 font-mono text-[11px] font-semibold rounded uppercase transition">
-                                👨‍🍳 Modo cocina
-                            </button>
-                        </div>
-                    </div>
-                `).join("");
-            } catch (e) {
-                console.error("Error cargando recetas", e);
-            }
-        }
-
-        function toggleFormReceta() {
-            const form = document.getElementById("recetaForm");
-            form.classList.toggle("hidden");
-            if (!form.classList.contains("hidden")) {
-                popularSelectPantryRecetas();
-            }
-        }
-
-        document.getElementById("recetaForm")?.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const btn = document.getElementById("btnGuardarReceta");
-            btn.disabled = true;
-
-            const utensiliosRaw = document.getElementById("rec-utensilios").value;
-            const utensilios = utensiliosRaw ? utensiliosRaw.split(",").map(u => u.trim()) : ["Sartén"];
-
-            const nuevaReceta = {
-                nombre: document.getElementById("rec-nombre").value,
-                descripcion: document.getElementById("rec-desc").value,
-                calorias_totales: parseFloat(document.getElementById("rec-cal").value),
-                proteinas_totales: parseFloat(document.getElementById("rec-prot").value),
-                carbohidratos_totales: parseFloat(document.getElementById("rec-carb").value),
-                grasas_totales: parseFloat(document.getElementById("rec-gras").value),
-                tiempo_preparacion_min: parseInt(document.getElementById("rec-tiempo").value) || 15,
-                utensilios_necesarios: utensilios,
-                ingredientes: ingredientesRecetaActual,
-                pasos: document.getElementById("rec-pasos").value.split("\n").map(p => p.trim()).filter(Boolean)
-            };
-
-            await fetch(`${API_BASE}/recetas`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(nuevaReceta)
-            });
-
-            document.getElementById("recetaForm").reset();
-            ingredientesRecetaActual = [];
-            actualizarPreviewIngredientes();
-            toggleFormReceta();
-            cargarRecetas();
-            btn.disabled = false;
-        });
 
         // --- PERFIL Y GRÁFICOS AVANZADOS (BARRAS Y DONUT) ---
         let perfilActual = null;
@@ -2363,7 +2183,7 @@
                 if (!res.ok) throw new Error(await leerError(res));
                 const recetas = await res.json();
                 if (!recetas.length) {
-                    cont.innerHTML = '<p class="font-mono text-[11px] text-center text-zinc-500 py-3">Crea recetas con ingredientes en la pestaña Recetas.</p>';
+                    cont.innerHTML = '<p class="font-mono text-[11px] text-center text-zinc-500 py-3">Crea platos con ingredientes en la pestaña Platos.</p>';
                     return;
                 }
                 cont.innerHTML = recetas.map(r => {
@@ -2460,5 +2280,6 @@
     <script src="/static/dashboard360.js"></script>
     <script src="/static/comidas.js"></script>
     <script src="/static/despensa.js"></script>
+    <script src="/static/platos.js"></script>
 </body>
 </html>

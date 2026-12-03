@@ -120,6 +120,8 @@ class RegistroConsumoDB(Base):
     # Si se apuntó por unidades (2 huevos): la unidad y cuántas
     unidad = Column(String, nullable=True)
     cantidad = Column(Float, nullable=True)
+    # Plato con ingredientes (JSON): se pueden cambiar o quitar solo en este registro
+    ingredientes = Column(Text, nullable=True)
 
 class AmistadDB(Base):
     """Solicitud de amistad entre dos usuarios. estado: 'pendiente' o 'aceptada' (una rechazada se borra)."""
@@ -153,6 +155,8 @@ class PlanNutricionDB(Base):
     comidas = Column(Text, nullable=True)
     # Cómo se calcularon las metas: manual_macros, manual_calorias o mifflin_st_jeor (se recalcula con el perfil)
     modo = Column(String, nullable=True)
+    # Pasos de los días con este plan (calculadora automática); None = los del perfil
+    pasos_diarios = Column(Integer, nullable=True)
 
 
 class PlanFechaDB(Base):

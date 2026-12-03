@@ -1,5 +1,6 @@
+from app.models.recipe import IngredienteReceta
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import List, Optional
 
 
 class AlimentoPor100g(BaseModel):
@@ -11,6 +12,7 @@ class AlimentoPor100g(BaseModel):
     receta_id: Optional[str] = Field(default=None, description="Solo recetas")
     por_racion: bool = Field(default=False, description="True en recetas: los valores *_100g son de una ración (la receta entera)")
     gramos_racion: Optional[float] = Field(default=None, description="Peso de una ración, si la receta tiene los gramos de sus ingredientes")
+    ingredientes: Optional[List[IngredienteReceta]] = Field(default=None, description="Solo platos: ingredientes de una ración con sus macros")
     calorias_100g: float
     proteinas_100g: float
     carbohidratos_100g: float

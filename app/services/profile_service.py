@@ -1,3 +1,4 @@
+from typing import Optional
 from app.models.profile import PerfilUsuario, PerfilActualizar, CuestionarioRegistro, CalculoAutomatico
 from app.models.metabolic import PesoEntrada
 from app.models.daily import ObjetivosMacros
@@ -57,10 +58,13 @@ def _perfil_calculo(pdb) -> PerfilUsuario:
     )
 
 
-def calculo_automatico(usuario_id: int) -> CalculoAutomatico:
+def calculo_automatico(usuario_id: int, pasos: Optional[int] = None) -> CalculoAutomatico:
     db = SessionLocal()
     try:
-        return calcular_automatico(_perfil_calculo(daily_service.obtener_o_crear_perfil_db(db, usuario_id)))
+        datos = _perfil_calculo(daily_service.obtener_o_crear_perfil_db(db, usuario_id))
+        if pasos is not None:
+            datos.pasos_diarios = pasos
+        return calcular_automatico(datos)
     finally:
         db.close()
 

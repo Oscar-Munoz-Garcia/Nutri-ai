@@ -2,7 +2,7 @@ import re
 import asyncio
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Request, Response, Depends
+from fastapi import FastAPI, HTTPException, Request, Response, Depends, Query
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from typing import List, Optional
@@ -238,6 +238,28 @@ def guardar_receta(receta: RecetaCrear, current_user: UsuarioDB = Depends(obtene
     return recipe_service.crear_nueva_receta(receta, current_user.id)
 
 
+@app.put("/api/v1/recetas/{receta_id}", response_model=Receta, tags=["Recetas"])
+def editar_receta(receta_id: str, receta: RecetaCrear, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Cambia un plato (lo ya apuntado en el Diario no cambia)."""
+    actualizada = recipe_service.actualizar_receta(receta_id, receta, current_user.id)
+    if not actualizada:
+        raise HTTPException(status_code=404, detail="Receta no encontrada.")
+    return actualizada
+
+
+@app.delete("/api/v1/recetas/{receta_id}", tags=["Recetas"])
+def borrar_receta(receta_id: str, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    if not recipe_service.eliminar_receta(receta_id, current_user.id):
+        raise HTTPException(status_code=404, detail="Receta no encontrada.")
+    return {"status": "ok"}
+
+
+@app.get("/api/v1/alimentos/recientes", response_model=List[AlimentoPor100g], tags=["Diario"])
+def alimentos_recientes(current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Lo último que has apuntado (a mano o con Claude), sin platos: para añadirlo otra vez con un toque."""
+    return alimentos_service.recientes(current_user.id)
+
+
 @app.post("/api/v1/recetas/{receta_id}/consumir", tags=["Recetas"])
 def consumir_receta(receta_id: str, fecha: Optional[str] = None, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
     receta = recipe_service.obtener_receta(receta_id, current_user.id)
@@ -249,7 +271,8 @@ def consumir_receta(receta_id: str, fecha: Optional[str] = None, current_user: U
         calorias=receta.calorias_totales,
         proteinas=receta.proteinas_totales,
         carbohidratos=receta.carbohidratos_totales,
-        grasas=receta.grasas_totales
+        grasas=receta.grasas_totales,
+        ingredientes=receta.ingredientes if receta.ingredientes and all(i.con_macros() for i in receta.ingredientes) else None
     )
     registro = daily_service.registrar_consumo(registro, current_user.id, fecha=_validar_fecha(fecha) if fecha else None)
     return {
@@ -298,9 +321,11 @@ def obtener_perfil(current_user: UsuarioDB = Depends(obtener_usuario_actual)):
 
 
 @app.get("/api/v1/perfil/calculo", response_model=CalculoAutomatico, tags=["Perfil"])
-def obtener_calculo_automatico(current_user: UsuarioDB = Depends(obtener_usuario_actual)):
-    """Desglose de la calculadora automática con tu perfil: metabolismo basal, actividad, pasos y objetivo."""
-    return profile_service.calculo_automatico(current_user.id)
+def obtener_calculo_automatico(pasos: Optional[int] = Query(default=None, ge=0, le=100000),
+                                current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Desglose de la calculadora automática con tu perfil: metabolismo basal, actividad, pasos y objetivo.
+    Con `pasos` se calcula con esos pasos (los de un plan concreto) en lugar de los del perfil."""
+    return profile_service.calculo_automatico(current_user.id, pasos=pasos)
 
 
 @app.put("/api/v1/perfil", response_model=PerfilUsuario, tags=["Perfil"])
