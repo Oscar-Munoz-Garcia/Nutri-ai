@@ -47,6 +47,7 @@ import app.services.plan_service as plan_service
 import app.services.alimentos_service as alimentos_service
 from app.models.dia_libre import CambioDiaLibre, DiasLibresSemana
 import app.services.dia_libre_service as dia_libre_service
+from app.api.conector_claude import router as router_conector_claude
 
 
 
@@ -71,6 +72,9 @@ app = FastAPI(
     description="Backend de Ingeniería Nutricional con Visión OCR, Agente IA y Diario de Macros.",
     lifespan=lifespan
 )
+
+# Conector de Claude: servidor MCP en /mcp con su OAuth (ver docs/CONECTAR_CLAUDE.md)
+app.include_router(router_conector_claude)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 

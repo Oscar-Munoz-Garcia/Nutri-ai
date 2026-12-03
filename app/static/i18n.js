@@ -369,6 +369,14 @@
         "✅ Datos guardados.": "✅ Details saved.",
         "Guardar datos": "Save details",
         "Cerrar sesión": "Log out",
+
+        // Conectar con Claude
+        "CONECTOR": "CONNECTOR",
+        "Conectar con Claude": "Connect to Claude",
+        "Dile a Claude lo que has comido y lo apunta en tu Diario. En Claude ve a Ajustes → Conectores → Añadir conector personalizado y pega esta URL:": "Tell Claude what you ate and it logs it in your Diary. In Claude go to Settings → Connectors → Add custom connector and paste this URL:",
+        "Copiar": "Copy",
+        "✅ URL copiada.": "✅ URL copied.",
+        "Estás abriendo la app en tu ordenador: Claude no puede llegar aquí. Ábrela con la dirección https del túnel y copia la URL desde allí.": "You're opening the app on your computer: Claude can't reach it here. Open it with the tunnel's https address and copy the URL from there.",
         "⚠️ ZONA DE PELIGRO": "⚠️ DANGER ZONE",
         "Eliminar cuenta": "Delete account",
         "Este botón elimina tu cuenta. Se borran para siempre tu perfil, diario, despensa, recetas, pesajes y amistades. No se puede deshacer.": "This button deletes your account. Your profile, diary, pantry, recipes, weigh-ins and friendships are deleted forever. This can't be undone.",

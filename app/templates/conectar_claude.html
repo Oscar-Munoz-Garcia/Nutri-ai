@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Conectar con Claude · NutriAI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #0b0d0c; --panel: #141816; --borde: #262b28; --texto: #e7ebe8; --suave: #9aa39d; --acento: #a3e635; --error: #fb7185; }
+        @media (prefers-color-scheme: light) {
+            :root { --bg: #f4f6f4; --panel: #ffffff; --borde: #dfe4e0; --texto: #18201b; --suave: #5b665f; --acento: #4d7c0f; --error: #be123c; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+               background: var(--bg); color: var(--texto); font-family: Outfit, system-ui, sans-serif; }
+        .tarjeta { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--borde); border-radius: 20px; padding: 28px; }
+        .etiqueta { font-size: 10px; letter-spacing: .15em; text-transform: uppercase; color: var(--suave); font-family: ui-monospace, monospace; }
+        h1 { font-size: 22px; margin: 6px 0 12px; }
+        p { color: var(--suave); font-size: 14px; line-height: 1.5; margin: 0 0 12px; }
+        ul { color: var(--texto); font-size: 14px; line-height: 1.6; padding-left: 20px; margin: 0 0 16px; }
+        .destino { font-family: ui-monospace, monospace; font-size: 12px; color: var(--texto); }
+        button { width: 100%; padding: 12px; border-radius: 12px; font: 600 14px Outfit, system-ui, sans-serif; cursor: pointer; border: 1px solid var(--borde); }
+        .principal { background: var(--acento); color: #0b0d0c; border-color: var(--acento); margin-bottom: 10px; }
+        .secundario { background: transparent; color: var(--texto); margin-top: 10px; }
+        #google { display: flex; justify-content: center; min-height: 44px; }
+        .error { color: var(--error); font-size: 13px; margin-top: 12px; }
+        .oculto { display: none !important; }
+        .sep { text-align: center; font-size: 12px; color: var(--suave); margin: 6px 0 10px; }
+    </style>
+</head>
+<body>
+<main class="tarjeta">
+    <span class="etiqueta">NutriAI Studio</span>
+    <div id="vista-error" class="oculto">
+        <h1 data-t="titulo_error"></h1>
+        <p id="texto-error"></p>
+    </div>
+    <div id="vista-permiso" class="oculto">
+        <h1 data-t="titulo"></h1>
+        <p><span id="cliente"></span> <span data-t="pide"></span></p>
+        <ul>
+            <li data-t="leer"></li>
+            <li data-t="apuntar"></li>
+        </ul>
+        <p><span data-t="vuelta"></span> <span id="destino" class="destino"></span></p>
+
+        <div id="con-sesion" class="oculto">
+            <button class="principal" id="btn-continuar"></button>
+            <p class="sep" data-t="otra_cuenta"></p>
+        </div>
+        <div id="google"></div>
+        <p id="sin-google" class="error oculto" data-t="sin_google"></p>
+        <button class="secundario" id="btn-cancelar" data-t="cancelar"></button>
+        <p id="error" class="error oculto"></p>
+    </div>
+</main>
+<script>
+    const DATOS = __DATOS_SOLICITUD__;
+    const TEXTOS = {
+        es: {
+            titulo: "Conectar con Claude",
+            titulo_error: "No se puede conectar",
+            pide: "quiere conectarse a tu cuenta de NutriAI para:",
+            leer: "Ver tu Diario: lo que comes, tus planes y tus objetivos de macros.",
+            apuntar: "Apuntar y borrar comidas en tu Diario cuando se lo pidas.",
+            vuelta: "Al aceptar volverás a",
+            continuar: "Permitir como {u}",
+            otra_cuenta: "o entra con otra cuenta de Google para permitirlo:",
+            sin_google: "El inicio de sesión con Google no está configurado en el servidor (GOOGLE_CLIENT_ID).",
+            cancelar: "Cancelar",
+            fallo: "No se pudo completar la conexión. Inténtalo de nuevo."
+        },
+        en: {
+            titulo: "Connect to Claude",
+            titulo_error: "Can't connect",
+            pide: "wants to connect to your NutriAI account to:",
+            leer: "See your Diary: what you eat, your plans and your macro goals.",
+            apuntar: "Log and delete meals in your Diary when you ask it to.",
+            vuelta: "When you accept you'll go back to",
+            continuar: "Allow as {u}",
+            otra_cuenta: "or sign in with another Google account to allow it:",
+            sin_google: "Google sign-in is not configured on the server (GOOGLE_CLIENT_ID).",
+            cancelar: "Cancel",
+            fallo: "Couldn't complete the connection. Please try again."
+        }
+    };
+    let idioma = "es";
+    try { idioma = localStorage.getItem("nutri_lang") || ""; } catch (e) {}
+    if (!TEXTOS[idioma]) idioma = (navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en";
+    document.documentElement.lang = idioma;
+    const T = TEXTOS[idioma];
+    document.querySelectorAll("[data-t]").forEach(el => { el.textContent = T[el.dataset.t]; });
+
+    function mostrarError(texto) {
+        const el = document.getElementById("error");
+        el.textContent = texto || T.fallo;
+        el.classList.remove("oculto");
+    }
+
+    async function decidir(cuerpo) {
+        document.getElementById("error").classList.add("oculto");
+        try {
+            const res = await fetch("/oauth/authorize", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ params: DATOS.params, ...cuerpo })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.redirect) throw new Error(data.detail);
+            window.location.href = data.redirect;
+        } catch (err) {
+            mostrarError(err.message);
+        }
+    }
+
+    function tokenGuardado() {
+        try { return localStorage.getItem("nutri_token"); } catch (e) { return null; }
+    }
+
+    async function iniciar() {
+        if (DATOS.error) {
+            document.getElementById("texto-error").textContent = DATOS.error;
+            document.getElementById("vista-error").classList.remove("oculto");
+            return;
+        }
+        document.getElementById("cliente").textContent = DATOS.cliente;
+        document.getElementById("destino").textContent = DATOS.destino;
+        document.getElementById("vista-permiso").classList.remove("oculto");
+        document.getElementById("btn-cancelar").onclick = () => decidir({ permitir: false });
+
+        // Si ya has entrado en NutriAI en este navegador, basta con un toque
+        const token = tokenGuardado();
+        if (token) {
+            try {
+                const res = await fetch("/api/v1/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+                if (res.ok) {
+                    const yo = await res.json();
+                    const boton = document.getElementById("btn-continuar");
+                    boton.textContent = T.continuar.replace("{u}", yo.email || yo.username);
+                    boton.onclick = () => decidir({ permitir: true, token_app: token });
+                    document.getElementById("con-sesion").classList.remove("oculto");
+                }
+            } catch (e) {}
+        }
+
+        // Entrar con Google (el mismo botón que en la app)
+        try {
+            const { google_client_id } = await (await fetch("/api/v1/auth/config")).json();
+            if (!google_client_id) {
+                document.getElementById("sin-google").classList.remove("oculto");
+                return;
+            }
+            await new Promise((resolve, reject) => {
+                const s = document.createElement("script");
+                s.src = "https://accounts.google.com/gsi/client";
+                s.async = true; s.onload = resolve; s.onerror = reject;
+                document.head.appendChild(s);
+            });
+            google.accounts.id.initialize({
+                client_id: google_client_id,
+                callback: (r) => decidir({ permitir: true, google_credential: r.credential })
+            });
+            google.accounts.id.renderButton(document.getElementById("google"), {
+                theme: matchMedia("(prefers-color-scheme: light)").matches ? "outline" : "filled_black",
+                size: "large", text: "continue_with", shape: "pill", locale: idioma
+            });
+        } catch (e) {
+            mostrarError();
+        }
+    }
+    iniciar();
+</script>
+</body>
+</html>

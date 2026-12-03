@@ -1,0 +1,365 @@
+"""Servidor MCP de NutriAI: las herramientas que usa Claude para leer y apuntar comidas en el Diario.
+
+Transporte «Streamable HTTP» sin estado: cada POST a /mcp lleva un mensaje JSON-RPC y se responde con JSON.
+Todas las herramientas trabajan solo con los datos del usuario dueño del token.
+"""
+import json
+from datetime import date
+from typing import Any, Dict, List, Optional
+
+from app.db.session import SessionLocal
+from app.models.daily import RegistroConsumo
+from app.services import alimentos_service, daily_service, plan_service
+from app.services.alimentos_service import _normalizar
+
+VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+INFO_SERVIDOR = {"name": "nutriai", "title": "NutriAI Studio", "version": "1.0.0"}
+INSTRUCCIONES = (
+    "NutriAI es el diario de comidas y macros del usuario. Cuando diga lo que ha comido, apúntalo con "
+    "registrar_alimentos (gramos de cada alimento y la comida del plan: Desayuno, Comida, Cena...). "
+    "Si un alimento es ambiguo (p. ej. arroz cocido o crudo), la herramienta devuelve las opciones: "
+    "elige la evidente o pregunta al usuario. Si no está en NutriAI, pasa sus valores por 100 g o sus "
+    "macros totales. Usa resumen_dia para ver lo que lleva y lo que le falta para su objetivo."
+)
+
+
+class ErrorHerramienta(Exception):
+    """Error que Claude debe ver (isError=true) para corregir la llamada o preguntar al usuario."""
+
+
+# ---------- utilidades ----------
+def _fecha(valor: Optional[str]) -> str:
+    if not valor:
+        return date.today().isoformat()
+    try:
+        return date.fromisoformat(str(valor)).isoformat()
+    except ValueError:
+        raise ErrorHerramienta(f"Fecha inválida '{valor}': usa el formato YYYY-MM-DD.")
+
+
+def _r1(x: Optional[float]) -> Optional[float]:
+    return None if x is None else round(float(x), 1)
+
+
+def _numero(item: dict, campo: str, minimo: float = 0.0, maximo: float = 100000.0) -> Optional[float]:
+    valor = item.get(campo)
+    if valor is None:
+        return None
+    try:
+        valor = float(valor)
+    except (TypeError, ValueError):
+        raise ErrorHerramienta(f"'{campo}' debe ser un número.")
+    if not minimo <= valor <= maximo:
+        raise ErrorHerramienta(f"'{campo}' fuera de rango ({valor}).")
+    return valor
+
+
+def _comidas_del_dia(usuario_id: int, fecha: str) -> List[str]:
+    db = SessionLocal()
+    try:
+        return plan_service.comidas_de(plan_service.plan_de_fecha(db, usuario_id, fecha, crear=True))
+    finally:
+        db.close()
+
+
+def _comida_del_plan(nombre: Optional[str], comidas: List[str]) -> Optional[str]:
+    if nombre is None or not str(nombre).strip():
+        return None
+    buscada = _normalizar(str(nombre))
+    for c in comidas:
+        if _normalizar(c) == buscada:
+            return c
+    raise ErrorHerramienta(
+        f"'{nombre}' no es una comida del plan de ese día. Usa una de estas: {', '.join(comidas)}."
+    )
+
+
+# ---------- herramientas ----------
+def buscar_alimento(usuario_id: int, args: dict) -> dict:
+    texto = str(args.get("texto") or "").strip()
+    resultados = alimentos_service.buscar_alimentos(texto, usuario_id, limite=15)
+    return {
+        "resultados": [
+            {
+                "nombre": a.nombre,
+                "nombre_en": a.nombre_en,
+                "origen": a.origen,
+                "por": "ración" if a.por_racion else "100 g",
+                "gramos_racion": a.gramos_racion,
+                "calorias": _r1(a.calorias_100g),
+                "proteinas": _r1(a.proteinas_100g),
+                "carbohidratos": _r1(a.carbohidratos_100g),
+                "grasas": _r1(a.grasas_100g),
+            }
+            for a in resultados
+        ],
+        "nota": "Valores por 100 g (o por ración en recetas). Si no aparece, registrar_alimentos acepta valores propios.",
+    }
+
+
+def _elegir_alimento(usuario_id: int, nombre: str):
+    resultados = alimentos_service.buscar_alimentos(nombre, usuario_id, limite=50)
+    buscado = _normalizar(nombre)
+    exactos = [a for a in resultados if buscado in (_normalizar(a.nombre), _normalizar(a.nombre_en or ""))]
+    if exactos:
+        return exactos[0]
+    if len(resultados) == 1:
+        return resultados[0]
+    if not resultados:
+        raise ErrorHerramienta(
+            f"'{nombre}' no está en NutriAI. Vuelve a llamar con sus valores por 100 g "
+            "(calorias_100g, proteinas_100g, carbohidratos_100g, grasas_100g) y los gramos, "
+            "o con sus macros totales (calorias, proteinas, carbohidratos, grasas)."
+        )
+    opciones = ", ".join(a.nombre for a in resultados[:8])
+    raise ErrorHerramienta(f"'{nombre}' es ambiguo. Usa el nombre exacto de una de estas opciones: {opciones}.")
+
+
+def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroConsumo:
+    nombre = str(item.get("nombre") or "").strip()
+    if not nombre:
+        raise ErrorHerramienta("Cada alimento necesita un 'nombre'.")
+    gramos = _numero(item, "gramos", 0.1, 9999)
+    raciones = _numero(item, "raciones", 0.05, 100)
+    totales = [_numero(item, c) for c in ("calorias", "proteinas", "carbohidratos", "grasas")]
+    por100 = [_numero(item, c) for c in ("calorias_100g", "proteinas_100g", "carbohidratos_100g", "grasas_100g")]
+
+    if any(v is not None for v in totales):
+        # Macros totales que da Claude (un plato de restaurante, una etiqueta...)
+        if any(v is None for v in totales):
+            raise ErrorHerramienta(f"'{nombre}': con macros totales hacen falta los cuatro (calorias, proteinas, carbohidratos, grasas).")
+        kcal, prot, carb, gras = totales
+    elif any(v is not None for v in por100):
+        if any(v is None for v in por100):
+            raise ErrorHerramienta(f"'{nombre}': con valores por 100 g hacen falta los cuatro.")
+        if gramos is None:
+            raise ErrorHerramienta(f"'{nombre}': indica los gramos que se ha comido.")
+        f = gramos / 100
+        kcal, prot, carb, gras = (v * f for v in por100)
+    else:
+        alimento = _elegir_alimento(usuario_id, nombre)
+        nombre = alimento.nombre
+        if alimento.por_racion:
+            if raciones is None and gramos is not None and alimento.gramos_racion:
+                raciones = gramos / alimento.gramos_racion
+            raciones = raciones or 1.0
+            if gramos is None and alimento.gramos_racion:
+                gramos = alimento.gramos_racion * raciones
+            if gramos is None and raciones != 1:
+                # Sin peso conocido, las raciones van en el nombre, como en la app
+                nombre = f"{nombre} · {raciones:g} raciones"
+            f = raciones
+        else:
+            if gramos is None:
+                raise ErrorHerramienta(f"'{nombre}': indica los gramos que se ha comido.")
+            f = gramos / 100
+        kcal, prot, carb, gras = (alimento.calorias_100g * f, alimento.proteinas_100g * f,
+                                  alimento.carbohidratos_100g * f, alimento.grasas_100g * f)
+
+    return RegistroConsumo(nombre=nombre[:120], calorias=round(kcal, 1), proteinas=round(prot, 1),
+                           carbohidratos=round(carb, 1), grasas=round(gras, 1), comida=comida,
+                           gramos=round(gramos, 1) if gramos else None)
+
+
+def _totales(resumen) -> dict:
+    return {
+        "consumido": {"calorias": resumen.calorias_totales, "proteinas": resumen.proteinas_totales,
+                      "carbohidratos": resumen.carbohidratos_totales, "grasas": resumen.grasas_totales},
+        "objetivo": {"calorias": resumen.objetivos.calorias_objetivo, "proteinas": resumen.objetivos.proteinas_objetivo,
+                     "carbohidratos": resumen.objetivos.carbohidratos_objetivo, "grasas": resumen.objetivos.grasas_objetivo},
+        "restante": {"calorias": resumen.calorias_restantes, "proteinas": resumen.proteinas_restantes,
+                     "carbohidratos": resumen.carbohidratos_restantes, "grasas": resumen.grasas_restantes},
+    }
+
+
+def _registro(r: RegistroConsumo) -> dict:
+    return {"id": r.id, "nombre": r.nombre, "comida": r.comida, "gramos": r.gramos, "calorias": r.calorias,
+            "proteinas": r.proteinas, "carbohidratos": r.carbohidratos, "grasas": r.grasas}
+
+
+def registrar_alimentos(usuario_id: int, args: dict) -> dict:
+    fecha = _fecha(args.get("fecha"))
+    alimentos = args.get("alimentos")
+    if not isinstance(alimentos, list) or not alimentos:
+        raise ErrorHerramienta("'alimentos' debe ser una lista con al menos un alimento.")
+    if len(alimentos) > 30:
+        raise ErrorHerramienta("Como mucho 30 alimentos por llamada.")
+    comidas = _comidas_del_dia(usuario_id, fecha)
+    comida_general = args.get("comida")
+
+    # Primero se valida todo: si algo falla no se apunta nada (y repetir la llamada no duplica)
+    preparados, errores = [], []
+    for item in alimentos:
+        if not isinstance(item, dict):
+            errores.append("Cada alimento debe ser un objeto.")
+            continue
+        try:
+            comida = _comida_del_plan(item.get("comida", comida_general), comidas)
+            preparados.append(_preparar(usuario_id, item, comida))
+        except ErrorHerramienta as exc:
+            errores.append(str(exc))
+    if errores:
+        raise ErrorHerramienta("No se ha apuntado nada. " + " ".join(errores))
+
+    registrados = [daily_service.registrar_consumo(r, usuario_id, fecha=fecha) for r in preparados]
+    resumen = daily_service.obtener_resumen_diario(usuario_id, fecha=fecha)
+    return {"fecha": fecha, "registrados": [_registro(r) for r in registrados], "dia": _totales(resumen)}
+
+
+def resumen_dia(usuario_id: int, args: dict) -> dict:
+    fecha = _fecha(args.get("fecha"))
+    resumen = daily_service.obtener_resumen_diario(usuario_id, fecha=fecha)
+    comidas = resumen.plan.comidas if resumen.plan else []
+    por_comida: Dict[str, List[dict]] = {c: [] for c in comidas}
+    sin_comida = []
+    for r in resumen.registros:
+        destino = next((c for c in comidas if r.comida and _normalizar(c) == _normalizar(r.comida)), None)
+        (por_comida[destino] if destino else sin_comida).append(_registro(r))
+    datos = {
+        "fecha": fecha,
+        "plan": resumen.plan.nombre if resumen.plan else None,
+        "dia_libre": resumen.dia_libre,
+        "comidas_del_plan": comidas,
+        "registros_por_comida": por_comida,
+        **_totales(resumen),
+    }
+    if sin_comida:
+        datos["otros_registros"] = sin_comida
+    return datos
+
+
+def eliminar_registro(usuario_id: int, args: dict) -> dict:
+    try:
+        registro_id = int(args.get("registro_id"))
+    except (TypeError, ValueError):
+        raise ErrorHerramienta("'registro_id' debe ser el número (id) del registro, de resumen_dia.")
+    if not daily_service.eliminar_registro_consumo(registro_id, usuario_id):
+        raise ErrorHerramienta(f"No hay ningún registro tuyo con id {registro_id}.")
+    return {"eliminado": registro_id}
+
+
+_FECHA = {"type": "string", "description": "Día en formato YYYY-MM-DD. Por defecto, hoy."}
+_NUM = {"type": "number", "minimum": 0}
+
+HERRAMIENTAS = {
+    "registrar_alimentos": {
+        "funcion": registrar_alimentos,
+        "titulo": "Apuntar comida en el Diario",
+        "descripcion": (
+            "Apunta en el Diario de NutriAI lo que ha comido el usuario. Para cada alimento basta con el nombre "
+            "y los gramos: los macros salen de la base de NutriAI, de su despensa o de sus recetas (las recetas "
+            "van por raciones). Si el alimento no está, pasa sus valores por 100 g o sus macros totales. "
+            "Si algo falla (alimento ambiguo, comida que no es del plan...) no se apunta nada y el error explica qué corregir."
+        ),
+        "esquema": {
+            "type": "object",
+            "properties": {
+                "alimentos": {
+                    "type": "array", "minItems": 1, "maxItems": 30,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "nombre": {"type": "string", "description": "Alimento o receta, p. ej. 'Arroz blanco cocido', 'Pechuga de pollo a la plancha'."},
+                            "gramos": {"type": "number", "exclusiveMinimum": 0, "description": "Gramos comidos (obligatorio salvo recetas o macros totales)."},
+                            "raciones": {"type": "number", "exclusiveMinimum": 0, "description": "Solo recetas: raciones comidas (por defecto 1)."},
+                            "comida": {"type": "string", "description": "Comida del plan para este alimento, si es distinta de la general."},
+                            "calorias_100g": _NUM, "proteinas_100g": _NUM, "carbohidratos_100g": _NUM, "grasas_100g": _NUM,
+                            "calorias": {**_NUM, "description": "Macros totales de lo comido (en lugar de buscarlo)."},
+                            "proteinas": _NUM, "carbohidratos": _NUM, "grasas": _NUM,
+                        },
+                        "required": ["nombre"],
+                    },
+                },
+                "comida": {"type": "string", "description": "Comida del plan (Desayuno, Comida, Cena...). Las del día salen en resumen_dia."},
+                "fecha": _FECHA,
+            },
+            "required": ["alimentos"],
+        },
+        "anotaciones": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+    },
+    "resumen_dia": {
+        "funcion": resumen_dia,
+        "titulo": "Ver el Diario de un día",
+        "descripcion": "Lo que lleva comido el usuario un día (por comidas, con el id de cada registro), su objetivo de calorías y macros según el plan de ese día y lo que le falta.",
+        "esquema": {"type": "object", "properties": {"fecha": _FECHA}},
+        "anotaciones": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    "buscar_alimento": {
+        "funcion": buscar_alimento,
+        "titulo": "Buscar alimento",
+        "descripcion": "Busca alimentos en NutriAI (recetas y despensa del usuario y base común) con sus calorías y macros por 100 g o por ración. Sin texto, lista sus recetas.",
+        "esquema": {"type": "object", "properties": {"texto": {"type": "string", "description": "Palabras del alimento, en español o inglés."}}},
+        "anotaciones": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    "eliminar_registro": {
+        "funcion": eliminar_registro,
+        "titulo": "Borrar un registro del Diario",
+        "descripcion": "Borra un alimento apuntado en el Diario, por su id (sale en resumen_dia y en registrar_alimentos). Úsalo para corregir errores.",
+        "esquema": {"type": "object", "properties": {"registro_id": {"type": "integer"}}, "required": ["registro_id"]},
+        "anotaciones": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
+    },
+}
+
+
+def lista_herramientas() -> List[dict]:
+    return [
+        {"name": nombre, "title": h["titulo"], "description": h["descripcion"], "inputSchema": h["esquema"],
+         "annotations": {"title": h["titulo"], **h["anotaciones"]}}
+        for nombre, h in HERRAMIENTAS.items()
+    ]
+
+
+# ---------- JSON-RPC ----------
+def _error(id_, codigo: int, mensaje: str) -> dict:
+    return {"jsonrpc": "2.0", "id": id_, "error": {"code": codigo, "message": mensaje}}
+
+
+def _resultado(id_, resultado: dict) -> dict:
+    return {"jsonrpc": "2.0", "id": id_, "result": resultado}
+
+
+def llamar_herramienta(usuario_id: int, nombre: str, args: Any) -> dict:
+    herramienta = HERRAMIENTAS.get(nombre)
+    if not herramienta:
+        raise KeyError(nombre)
+    try:
+        datos = herramienta["funcion"](usuario_id, args if isinstance(args, dict) else {})
+    except ErrorHerramienta as exc:
+        return {"content": [{"type": "text", "text": str(exc)}], "isError": True}
+    return {"content": [{"type": "text", "text": json.dumps(datos, ensure_ascii=False)}], "structuredContent": datos}
+
+
+def procesar_mensaje(usuario_id: int, mensaje: Any) -> Optional[dict]:
+    """Respuesta a un mensaje JSON-RPC, o None si es una notificación o una respuesta."""
+    if not isinstance(mensaje, dict) or mensaje.get("jsonrpc") != "2.0":
+        return _error(None, -32600, "Invalid Request")
+    if "method" not in mensaje:
+        return None  # respuesta del cliente a algo nuestro: no pedimos nada, se ignora
+    metodo, id_ = mensaje.get("method"), mensaje.get("id")
+    es_notificacion = "id" not in mensaje
+    params = mensaje.get("params") or {}
+    if es_notificacion:
+        return None
+
+    if metodo == "initialize":
+        pedida = params.get("protocolVersion") if isinstance(params, dict) else None
+        return _resultado(id_, {
+            "protocolVersion": pedida if pedida in VERSIONES else VERSIONES[0],
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": INFO_SERVIDOR,
+            "instructions": INSTRUCCIONES,
+        })
+    if metodo == "ping":
+        return _resultado(id_, {})
+    if metodo == "tools/list":
+        return _resultado(id_, {"tools": lista_herramientas()})
+    if metodo == "tools/call":
+        if not isinstance(params, dict) or not isinstance(params.get("name"), str):
+            return _error(id_, -32602, "Falta el nombre de la herramienta")
+        try:
+            return _resultado(id_, llamar_herramienta(usuario_id, params["name"], params.get("arguments") or {}))
+        except KeyError:
+            return _error(id_, -32602, f"Herramienta desconocida: {params['name']}")
+    if metodo in ("resources/list", "prompts/list"):
+        return _resultado(id_, {"resources": []} if metodo == "resources/list" else {"prompts": []})
+    return _error(id_, -32601, f"Método no soportado: {metodo}")

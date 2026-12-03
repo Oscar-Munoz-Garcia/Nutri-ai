@@ -6,6 +6,10 @@ Cada usuario solo ve y modifica su propio diario, despensa, recetas, perfil y an
 
 **Acceso solo con Google.** La app no guarda contraseñas: se entra con "Iniciar sesión con Google" (`GOOGLE_CLIENT_ID` en `.env`). La primera vez se crea la cuenta y se muestra un cuestionario de alta (nombre y apellidos, edad, peso, altura, sexo, actividad y objetivo) que calcula las calorías y macros diarios. Las cuentas antiguas siguen funcionando si se entra con una cuenta de Google con el mismo correo.
 
+## Conectar con Claude
+
+La app incluye un servidor MCP en `/mcp` (con OAuth 2.1: registro dinámico, PKCE y login con Google) para añadirla como conector personalizado en Claude y apuntar comidas hablando con él. Guía paso a paso (túnel de Cloudflare incluido): [docs/CONECTAR_CLAUDE.md](docs/CONECTAR_CLAUDE.md).
+
 ## Copias de seguridad de `nutri_ai.db`
 
 - **Automática:** mientras el servidor está en marcha se hace una copia al arrancar (si no hay una de las últimas 24 h) y otra cada día en `BACKUP_DIR` (por defecto `./backups`). Se guardan `BACKUP_RETENTION_DAYS` días (14 por defecto). Para tenerlas en la nube, apunta `BACKUP_DIR` a una carpeta sincronizada (OneDrive, Google Drive, Dropbox).
