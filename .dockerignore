@@ -1,7 +1,15 @@
 .venv
+venv
 .pytest_cache
 __pycache__
 *.pyc
 .git
 .gitignore
+.github
 tests
+# Nunca meter en la imagen datos ni claves del ordenador local
+.env
+*.db
+*.db-journal
+jwt_secret.key
+backups

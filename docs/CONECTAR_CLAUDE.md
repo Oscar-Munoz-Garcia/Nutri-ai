@@ -98,7 +98,7 @@ Con el túnel rápido (`trycloudflare.com`) la dirección **cambia cada vez** qu
 1. Añade la nueva dirección en Google (paso 4).
 2. En Claude, elimina el conector NutriAI y añádelo con la nueva URL (pasos 5 y 6).
 
-Para tener siempre la misma dirección hace falta un dominio propio gestionado en Cloudflare y un túnel con nombre (`cloudflared tunnel login`, `cloudflared tunnel create nutriai`, `cloudflared tunnel route dns nutriai nutri.tudominio.com`, `cloudflared tunnel run --url http://127.0.0.1:8000 nutriai`). O publicar la app en un servidor.
+Para tener siempre la misma dirección hace falta un dominio propio gestionado en Cloudflare y un túnel con nombre (`cloudflared tunnel login`, `cloudflared tunnel create nutriai`, `cloudflared tunnel route dns nutriai nutri.tudominio.com`, `cloudflared tunnel run --url http://127.0.0.1:8000 nutriai`). O publicar la app en un servidor: ver [PUBLICAR_FLY.md](PUBLICAR_FLY.md) (Fly.io, gratis y encendida 24/7).
 
 Si la URL pública de la app no se detecta bien (por ejemplo, detrás de otro proxy), puedes fijarla en `.env` con `PUBLIC_URL=https://tu-direccion`.
 
