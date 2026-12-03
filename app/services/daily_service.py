@@ -60,7 +60,8 @@ def registrar_consumo(registro: RegistroConsumo, usuario_id: int, fecha: Optiona
         db.close()
     # Cada alimento que se apunta (salvo recetas) queda en la despensa con sus macros por 100 g o por unidad
     if registro.origen:
-        pantry_service.recordar_desde_registro(registro, usuario_id, fecha=fecha_target)
+        pantry_service.recordar_desde_registro(registro, usuario_id, fecha=fecha_target,
+                                               solo_nuevos=registro.origen == "claude")
     return registro.model_copy(update={"id": nuevo_id, "origen": None})
 
 

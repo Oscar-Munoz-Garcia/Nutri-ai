@@ -7,7 +7,7 @@ client = TestClient(app)
 
 def test_pagina_carga_el_selector_de_idioma():
     html = client.get("/").text
-    assert '<script src="/static/i18n.js"></script>' in html
+    assert '<script src="/static/i18n.js?v=' in html  # con versión para no quedarse con el JS en caché
     assert html.count("data-selector-idioma") >= 4  # cabecera, acceso, aviso de primera vez y cuestionario
     script = client.get("/static/i18n.js")
     assert script.status_code == 200

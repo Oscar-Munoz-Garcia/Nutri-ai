@@ -9,7 +9,8 @@ from typing import Any, Dict, List, Optional
 
 from app.db.session import SessionLocal
 from app.models.daily import RegistroConsumo
-from app.services import alimentos_service, daily_service, plan_service
+from app.models.pantry import AlimentoPantryEntrada
+from app.services import alimentos_service, daily_service, pantry_service, plan_service
 from app.services.alimentos_service import _normalizar
 
 VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -21,8 +22,9 @@ INSTRUCCIONES = (
     "por unidad, p. ej. 1 huevo), luego de sus recetas y de una base común: usa buscar_alimento si dudas. "
     "Los alimentos por unidad se apuntan con 'unidades' (2 huevos = unidades: 2). "
     "Si un alimento es ambiguo (p. ej. arroz cocido o crudo), la herramienta devuelve las opciones: "
-    "elige la evidente o pregunta al usuario. Si no está en NutriAI, pasa sus valores por 100 g o sus "
-    "macros totales; quedará guardado en su despensa. Usa resumen_dia para ver lo que lleva y lo que le falta."
+    "elige la evidente o pregunta al usuario. Si no está en NutriAI, pasa sus valores por 100 g (con los gramos) "
+    "o por unidad; lo que no estaba en su despensa se guarda ahí solo. Para guardar alimentos en la despensa "
+    "sin apuntar nada en el Diario, usa guardar_en_despensa. Usa resumen_dia para ver lo que lleva y lo que le falta."
 )
 
 
@@ -243,9 +245,85 @@ def registrar_alimentos(usuario_id: int, args: dict) -> dict:
     if errores:
         raise ErrorHerramienta("No se ha apuntado nada. " + " ".join(errores))
 
+    nuevos = [r.nombre for r in preparados if r.origen != "receta" and not pantry_service.esta_en_despensa(usuario_id, r.nombre)]
     registrados = [daily_service.registrar_consumo(r, usuario_id, fecha=fecha) for r in preparados]
     resumen = daily_service.obtener_resumen_diario(usuario_id, fecha=fecha)
-    return {"fecha": fecha, "registrados": [_registro(r) for r in registrados], "dia": _totales(resumen)}
+    datos = {"fecha": fecha, "registrados": [_registro(r) for r in registrados], "dia": _totales(resumen)}
+    guardados = [n for n in nuevos if pantry_service.esta_en_despensa(usuario_id, n)]
+    if guardados:
+        datos["guardados_en_despensa"] = guardados
+    return datos
+
+
+_CAMPOS_100G = ("calorias_100g", "proteinas_100g", "carbohidratos_100g", "grasas_100g")
+_CAMPOS_UNIDAD = ("calorias_unidad", "proteinas_unidad", "carbohidratos_unidad", "grasas_unidad")
+
+
+def _preparar_despensa(usuario_id: int, item: dict) -> AlimentoPantryEntrada:
+    nombre = str(item.get("nombre") or "").strip()[:120]
+    if not nombre:
+        raise ErrorHerramienta("Cada alimento necesita un 'nombre'.")
+    unidad = str(item.get("unidad") or "").strip()[:30] or None
+    gramos_unidad = _numero(item, "gramos_unidad", 0.1, 4999)
+    por100 = [_numero(item, c, 0, 1000) for c in _CAMPOS_100G]
+    poru = [_numero(item, c, 0, 5000) for c in _CAMPOS_UNIDAD]
+    tiene100, tieneu = any(v is not None for v in por100), any(v is not None for v in poru)
+    if tiene100 and any(v is None for v in por100):
+        raise ErrorHerramienta(f"'{nombre}': con valores por 100 g hacen falta los cuatro.")
+    if tieneu and any(v is None for v in poru):
+        raise ErrorHerramienta(f"'{nombre}': con valores por unidad hacen falta los cuatro.")
+    if tieneu and not unidad:
+        raise ErrorHerramienta(f"'{nombre}': con valores por unidad indica la 'unidad' (huevo, cucharada...).")
+    if not tiene100 and not tieneu:
+        # Solo el nombre: se copia de la base de NutriAI
+        base = _elegir_alimento(usuario_id, nombre)
+        if base.por_racion:
+            raise ErrorHerramienta(f"'{nombre}' es una receta: las recetas no van en la despensa.")
+        if base.origen == "despensa":
+            raise ErrorHerramienta(f"'{base.nombre}' ya está en la despensa. Para cambiarlo, pasa sus valores.")
+        nombre, por100 = base.nombre, [base.calorias_100g, base.proteinas_100g, base.carbohidratos_100g, base.grasas_100g]
+        if not unidad and base.unidad:
+            unidad, gramos_unidad = base.unidad, base.gramos_unidad
+            poru = [base.calorias_unidad, base.proteinas_unidad, base.carbohidratos_unidad, base.grasas_unidad]
+    if unidad and not tieneu and gramos_unidad is None and not any(v is not None for v in poru):
+        raise ErrorHerramienta(f"'{nombre}': por unidad hacen falta sus valores por unidad o los 'gramos_unidad'.")
+    if not tiene100 and tieneu and gramos_unidad:
+        # Con el peso de la unidad también se saben sus valores por 100 g
+        por100 = [v * 100 / gramos_unidad for v in poru]
+    datos = {"nombre": nombre, "cantidad_gramos": 0.0, "unidad": unidad, "gramos_unidad": gramos_unidad}
+    datos.update({c: round(v or 0.0, 1) for c, v in zip(_CAMPOS_100G, por100)})
+    if unidad:
+        datos.update({c: (None if v is None else round(v, 1)) for c, v in zip(_CAMPOS_UNIDAD, poru)})
+    return AlimentoPantryEntrada(**datos)
+
+
+def guardar_en_despensa(usuario_id: int, args: dict) -> dict:
+    alimentos = args.get("alimentos")
+    if not isinstance(alimentos, list) or not alimentos:
+        raise ErrorHerramienta("'alimentos' debe ser una lista con al menos un alimento.")
+    if len(alimentos) > 30:
+        raise ErrorHerramienta("Como mucho 30 alimentos por llamada.")
+    preparados, errores = [], []
+    for item in alimentos:
+        try:
+            if not isinstance(item, dict):
+                raise ErrorHerramienta("Cada alimento debe ser un objeto.")
+            preparados.append(_preparar_despensa(usuario_id, item))
+        except ErrorHerramienta as exc:
+            errores.append(str(exc))
+    if errores:
+        raise ErrorHerramienta("No se ha guardado nada. " + " ".join(errores))
+    guardados = []
+    for a in preparados:
+        existia = pantry_service.esta_en_despensa(usuario_id, a.nombre)
+        g = pantry_service.agregar_alimento(a, usuario_id)
+        datos = {"id": g.id, "nombre": g.nombre, "estado": "actualizado" if existia else "nuevo",
+                 "por_100g": {c[:-5]: getattr(g, c) for c in _CAMPOS_100G}}
+        if g.unidad:
+            datos["por_unidad"] = {"unidad": g.unidad, "gramos": g.gramos_unidad,
+                                   **{c[:-7]: getattr(g, c) for c in _CAMPOS_UNIDAD}}
+        guardados.append(datos)
+    return {"guardados": guardados}
 
 
 def resumen_dia(usuario_id: int, args: dict) -> dict:
@@ -291,7 +369,7 @@ HERRAMIENTAS = {
             "Apunta en el Diario de NutriAI lo que ha comido el usuario. Para cada alimento basta con el nombre "
             "y los gramos (o las unidades si va por unidades, p. ej. 2 huevos): los macros salen de su despensa, "
             "de sus recetas (por raciones) o de la base de NutriAI. Si el alimento no está, pasa sus valores por "
-            "100 g o sus macros totales; se guarda en su despensa para la próxima vez. "
+            "100 g (con los gramos) o por unidad; si no estaba en su despensa, se guarda ahí para la próxima vez. "
             "Si algo falla (alimento ambiguo, comida que no es del plan...) no se apunta nada y el error explica qué corregir."
         ),
         "esquema": {
@@ -321,6 +399,37 @@ HERRAMIENTAS = {
             "required": ["alimentos"],
         },
         "anotaciones": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+    },
+    "guardar_en_despensa": {
+        "funcion": guardar_en_despensa,
+        "titulo": "Guardar alimentos en la despensa",
+        "descripcion": (
+            "Guarda alimentos en la despensa de NutriAI sin apuntar nada en el Diario, para usarlos después. "
+            "Cada alimento va por 100 g (calorias_100g...) o por unidad (unidad + calorias_unidad..., p. ej. 1 huevo, "
+            "1 cucharada; gramos_unidad es opcional). Con solo el nombre se copia de la base de NutriAI. "
+            "Si ya estaba en la despensa, se actualizan sus valores."
+        ),
+        "esquema": {
+            "type": "object",
+            "properties": {
+                "alimentos": {
+                    "type": "array", "minItems": 1, "maxItems": 30,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "nombre": {"type": "string"},
+                            "calorias_100g": _NUM, "proteinas_100g": _NUM, "carbohidratos_100g": _NUM, "grasas_100g": _NUM,
+                            "unidad": {"type": "string", "description": "Ración por unidad: huevo, cucharada, rebanada... Sin ella va por 100 g."},
+                            "gramos_unidad": {"type": "number", "exclusiveMinimum": 0, "description": "Peso de una unidad, si se sabe."},
+                            "calorias_unidad": _NUM, "proteinas_unidad": _NUM, "carbohidratos_unidad": _NUM, "grasas_unidad": _NUM,
+                        },
+                        "required": ["nombre"],
+                    },
+                },
+            },
+            "required": ["alimentos"],
+        },
+        "anotaciones": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     },
     "resumen_dia": {
         "funcion": resumen_dia,

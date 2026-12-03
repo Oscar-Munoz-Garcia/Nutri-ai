@@ -1,3 +1,4 @@
+import re
 import asyncio
 import os
 from contextlib import asynccontextmanager
@@ -79,7 +80,17 @@ def get_dashboard():
     if not template_path.exists():
         raise HTTPException(status_code=404, detail="Plantilla no encontrada.")
     with open(template_path, "r", encoding="utf-8") as f:
-        return f.read()
+        html = f.read()
+    # Cada script lleva la versión del archivo: tras publicar, el navegador (o la app instalada) no se queda
+    # con el JS antiguo en caché. La página tampoco se guarda en caché.
+    html = re.sub(r'src="/static/([\w.-]+\.js)"', _version_static, html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+def _version_static(m: "re.Match") -> str:
+    ruta = Path(__file__).parent / "static" / m.group(1)
+    version = int(ruta.stat().st_mtime) if ruta.exists() else 0
+    return f'src="/static/{m.group(1)}?v={version}"'
 
 
 @app.get("/manifest.json", include_in_schema=False)
