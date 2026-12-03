@@ -102,9 +102,19 @@ def actualizar_alimento(item_id: str, alimento: AlimentoPantryEntrada, usuario_i
         db.close()
 
 
-def recordar_desde_registro(registro: RegistroConsumo, usuario_id: int, fecha: Optional[str] = None) -> Optional[AlimentoPantry]:
+def esta_en_despensa(usuario_id: int, nombre: str) -> bool:
+    db = SessionLocal()
+    try:
+        return _buscar_por_nombre(db, usuario_id, nombre) is not None
+    finally:
+        db.close()
+
+
+def recordar_desde_registro(registro: RegistroConsumo, usuario_id: int, fecha: Optional[str] = None,
+                            solo_nuevos: bool = False) -> Optional[AlimentoPantry]:
     """Guarda en la despensa un alimento que se acaba de apuntar en el Diario, con sus macros por 100 g
-    (si se sabe cuánto pesaba) y/o por unidad (si se apuntó por unidades). Las recetas no se guardan."""
+    (si se sabe cuánto pesaba) y/o por unidad (si se apuntó por unidades). Las recetas no se guardan.
+    Con solo_nuevos, un alimento que ya está en la despensa no se toca (lo que apunta Claude)."""
     if (registro.origen or "").lower() == "receta":
         return None
     nombre = (registro.nombre or "").strip()
@@ -115,6 +125,8 @@ def recordar_desde_registro(registro: RegistroConsumo, usuario_id: int, fecha: O
     db = SessionLocal()
     try:
         item = _buscar_por_nombre(db, usuario_id, nombre)
+        if item and solo_nuevos:
+            return None
         if not item:
             item = PantryDB(id=str(uuid.uuid4())[:8], usuario_id=usuario_id, nombre=nombre[:120], cantidad_gramos=0.0)
             db.add(item)

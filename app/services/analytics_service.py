@@ -24,13 +24,14 @@ def obtener_tendencias(usuario_id: int, dias: int = 7) -> Dict[str, Any]:
         ).all()
 
         # Agrupar por fecha
-        calorias_por_dia = {f: 0.0 for f in fechas}
-        proteinas_por_dia = {f: 0.0 for f in fechas}
-
+        macros = ("calorias", "proteinas", "carbohidratos", "grasas")
+        por_dia = {m: {f: 0.0 for f in fechas} for m in macros}
+        con_registro = set()
         for r in registros:
-            if r.fecha in calorias_por_dia:
-                calorias_por_dia[r.fecha] += r.calorias
-                proteinas_por_dia[r.fecha] += r.proteinas
+            if r.fecha in por_dia["calorias"]:
+                con_registro.add(r.fecha)
+                for m in macros:
+                    por_dia[m][r.fecha] += getattr(r, m) or 0.0
 
         # Etiquetas en formato dd/mm (ej: "21/10")
         etiquetas = []
@@ -46,20 +47,19 @@ def obtener_tendencias(usuario_id: int, dias: int = 7) -> Dict[str, Any]:
         peso_map = {p.fecha: p.peso_kg for p in pesos_db}
         pesos = [peso_map.get(f, pdb.peso_kg if pdb else 75.0) for f in fechas]
 
-        # Promedios
-        promedio_calorias = round(sum(calorias_por_dia.values()) / max(1, len(fechas)), 1)
-        promedio_proteinas = round(sum(proteinas_por_dia.values()) / max(1, len(fechas)), 1)
+        # Medias solo de los días con algo apuntado: un día sin registros no es un día de 0 kcal
+        n = max(1, len(con_registro))
+        promedios = {m: round(sum(por_dia[m][f] for f in con_registro) / n, 1) for m in macros}
 
         return {
             "fechas": fechas,
             "etiquetas": etiquetas,
             "meta_calorias": meta_calorias,
             "metas_calorias": metas_calorias,
-            "calorias": [round(v, 1) for v in calorias_por_dia.values()],
-            "proteinas": [round(v, 1) for v in proteinas_por_dia.values()],
+            **{m: [round(v, 1) for v in por_dia[m].values()] for m in macros},
             "pesos": pesos,
-            "promedio_calorias": promedio_calorias,
-            "promedio_proteinas": promedio_proteinas
+            "dias_con_registro": len(con_registro),
+            **{f"promedio_{m}": promedios[m] for m in macros},
         }
     finally:
         db.close()

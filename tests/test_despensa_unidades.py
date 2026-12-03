@@ -174,3 +174,52 @@ def test_migracion_anade_columnas_a_una_base_antigua(tmp_path):
     assert dict(con.execute("SELECT nombre, modo FROM planes_nutricion")) == {"Base": "mifflin_st_jeor", "Otro": "manual_macros"}
     assert con.execute("SELECT nombre FROM pantry").fetchall() == [("Arroz",)]
     con.close()
+
+
+def test_claude_guarda_en_la_despensa_solo_lo_nuevo_y_sin_apuntar():
+    cab, uid = _usuario("mcp_despensa")
+    client.post("/api/v1/despensa", headers=cab, json={
+        "nombre": "Queso fresco", "calorias_100g": 100, "proteinas_100g": 10, "carbohidratos_100g": 3, "grasas_100g": 5})
+    res = mcp_service.registrar_alimentos(uid, {"alimentos": [
+        {"nombre": "Queso fresco", "gramos": 50, "calorias_100g": 200, "proteinas_100g": 10, "carbohidratos_100g": 3, "grasas_100g": 15},
+        {"nombre": "Galleta María", "unidades": 3, "unidad": "galleta", "calorias": 90, "proteinas": 1.5, "carbohidratos": 15, "grasas": 3}]})
+    assert res["guardados_en_despensa"] == ["Galleta María"]
+    assert _despensa(cab, "Queso fresco")["calorias_100g"] == 100  # lo que ya estaba no se toca
+    assert _despensa(cab, "Galleta María")["calorias_unidad"] == 30
+
+    # Solo a la despensa: por 100 g, por unidad y copiado de la base; el Diario no cambia
+    antes = client.get("/api/v1/diario/resumen", headers=cab).json()["calorias_totales"]
+    res = mcp_service.guardar_en_despensa(uid, {"alimentos": [
+        {"nombre": "Tofu firme", "calorias_100g": 145, "proteinas_100g": 15, "carbohidratos_100g": 3, "grasas_100g": 8},
+        {"nombre": "Tortita de arroz", "unidad": "tortita", "gramos_unidad": 8,
+         "calorias_unidad": 31, "proteinas_unidad": 0.6, "carbohidratos_unidad": 6.5, "grasas_unidad": 0.2},
+        {"nombre": "Plátano"}]})
+    assert [g["estado"] for g in res["guardados"]] == ["nuevo", "nuevo", "nuevo"]
+    assert client.get("/api/v1/diario/resumen", headers=cab).json()["calorias_totales"] == antes
+    assert _despensa(cab, "Tortita de arroz")["calorias_100g"] == 387.5
+    assert _despensa(cab, "Plátano")["unidad"]
+    # Volver a guardarlo actualiza sus valores
+    res = mcp_service.guardar_en_despensa(uid, {"alimentos": [
+        {"nombre": "Tofu firme", "calorias_100g": 150, "proteinas_100g": 16, "carbohidratos_100g": 3, "grasas_100g": 8}]})
+    assert res["guardados"][0]["estado"] == "actualizado" and _despensa(cab, "Tofu firme")["calorias_100g"] == 150
+    for malo in ({"nombre": "Sin valores raros", "calorias_100g": 10},
+                 {"nombre": "Barrita", "calorias_unidad": 200, "proteinas_unidad": 10, "carbohidratos_unidad": 20, "grasas_unidad": 8}):
+        with pytest.raises(ErrorHerramienta, match="No se ha guardado nada"):
+            mcp_service.guardar_en_despensa(uid, {"alimentos": [malo]})
+
+
+def test_tendencias_promedian_solo_los_dias_con_registros():
+    cab, _ = _usuario("tendencias_media")
+    client.post("/api/v1/diario/consumo", headers=cab, json={
+        "nombre": "Plato", "calorias": 2000, "proteinas": 150, "carbohidratos": 200, "grasas": 60})
+    t = client.get("/api/v1/analitica/tendencias?dias=7", headers=cab).json()
+    assert t["dias_con_registro"] == 1
+    assert t["promedio_calorias"] == 2000 and t["promedio_carbohidratos"] == 200 and t["promedio_grasas"] == 60
+    assert t["carbohidratos"][-1] == 200 and len(t["grasas"]) == 7
+
+
+def test_la_pagina_versiona_los_scripts_para_no_quedarse_con_el_js_viejo():
+    r = client.get("/")
+    assert r.headers["cache-control"] == "no-cache"
+    for js in ("dashboard360.js", "comidas.js", "despensa.js"):
+        assert f'src="/static/{js}?v=' in r.text
