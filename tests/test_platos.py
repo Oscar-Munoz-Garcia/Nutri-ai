@@ -67,6 +67,19 @@ def test_plato_apuntado_se_cambia_solo_ese_dia():
     assert not any(a["nombre"] == p["nombre"] for a in client.get("/api/v1/despensa", headers=cab).json())
 
 
+
+def test_plato_cambiado_al_anadirlo_no_cambia_el_guardado():
+    cab = _cab("platos_al_anadir")
+    p = client.post("/api/v1/recetas", headers=cab, json=_plato()).json()
+    # En el «+» pongo 250 g de arroz y quito el aceite antes de añadirlo
+    arroz = {**ARROZ, "cantidad_gramos": 250, "calorias": 325, "proteinas": 6.75, "carbohidratos": 70.5, "grasas": 0.75}
+    reg = client.post("/api/v1/diario/consumo", headers=cab, json={
+        "nombre": p["nombre"], "calorias": 0, "proteinas": 0, "carbohidratos": 0, "grasas": 0,
+        "origen": "receta", "ingredientes": [POLLO, arroz]}).json()
+    assert reg["calorias"] == 572.5 and reg["gramos"] == 400 and len(reg["ingredientes"]) == 2
+    guardado = client.get("/api/v1/recetas", headers=cab).json()[0]
+    assert guardado["calorias_totales"] == 595.9 and len(guardado["ingredientes"]) == 3
+
 def test_claude_apunta_un_plato_con_sus_ingredientes():
     cab = _cab("platos_claude")
     uid = client.get("/api/v1/auth/me", headers=cab).json()["id"]
