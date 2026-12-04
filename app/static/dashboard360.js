@@ -7,19 +7,22 @@
     const estilos = document.createElement("style");
     estilos.textContent = `
         :root {
-            --nx-accent: var(--color-1, #49C6D4);
-            --nx-accent-2: var(--color-2, #4981D4);
-            --nx-accent-3: var(--color-3, #5749D4);
-            /* Tokens RGB del tema claro/oscuro (--c-*, --zinc-*); los valores tras la coma son el tema antiguo */
-            --nx-surface: rgb(var(--c-panel, 18 20 24));
-            --nx-surface-2: rgb(var(--c-canvas, 11 12 14));
-            --nx-border: rgb(var(--c-border, 30 34 42));
+            --nx-accent: var(--color-1, #A3E635);
+            --nx-accent-2: var(--color-2, #65A30D);
+            --nx-accent-3: var(--color-3, #D9F99D);
+            --nx-accent-text: rgb(var(--c-accent-text, 163 230 53)); /* texto lima legible en claro y oscuro */
+            /* Tokens RGB del tema claro/oscuro (--c-*, --zinc-*); los valores tras la coma son el modo oscuro */
+            --nx-surface: rgb(var(--c-panel, 31 33 38));
+            --nx-surface-2: rgb(var(--c-canvas, 23 24 28));
+            --nx-border: rgb(var(--c-border, 42 45 51));
             --nx-text: rgb(var(--zinc-100, 244 244 245));
             --nx-muted: rgb(var(--zinc-400, 161 161 170));
             --nx-heat-0: var(--heat-0, rgba(161, 161, 170, 0.18));
             --nx-heat-1: var(--heat-1, rgba(161, 161, 170, 0.45));
-            --nx-heat-2: var(--heat-2, #2E8B57);
-            --nx-heat-3: var(--heat-3, #14532D);
+            --nx-heat-2: var(--heat-2, #65A30D);
+            --nx-heat-3: var(--heat-3, #A3E635);
+            --nx-hoy: rgb(var(--zinc-100, 244 244 245));
+            --nx-hoy-ink: rgb(var(--c-panel, 31 33 38));
         }
         .nx-card { background: var(--nx-surface); border: 1px solid var(--nx-border); border-radius: 1.25rem; padding: 1.25rem; color: var(--nx-text); }
         .nx-muted { color: var(--nx-muted); }
@@ -33,10 +36,12 @@
         .nx-mes-cab { text-align: center; font-size: 10px; text-transform: uppercase; color: var(--nx-muted); padding-bottom: 2px; }
         .nx-mes .nx-cell { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 8px; display: flex; align-items: center; justify-content: center;
                            font-size: 12px; font-weight: 600; color: var(--nx-text); }
-        .nx-mes .nx-cell[data-n="2"], .nx-mes .nx-cell[data-n="3"] { color: #fff; }
+        .nx-mes .nx-cell[data-n="2"] { color: var(--heat-2-ink, #141518); }
+        .nx-mes .nx-cell[data-n="3"] { color: var(--heat-3-ink, #141518); }
         .nx-mes .nx-cell.nx-hueco { background: transparent; }
         .nx-mes .nx-cell.nx-futuro { background: transparent; color: var(--nx-muted); opacity: .45; cursor: default; }
-        .nx-mes .nx-cell.nx-hoy { background: var(--nx-accent); color: #fff; }
+        /* Hoy: celda "invertida" (grafito en claro, blanca en oscuro) para no confundirse con los verdes de las metas */
+        .nx-mes .nx-cell.nx-hoy { background: var(--nx-hoy); color: var(--nx-hoy-ink); }
         .nx-mes .nx-cell.nx-sel { background: #f5a524; color: #1b1b1b; }
         .nx-dia { padding: 0; border: 0; cursor: pointer; }
         .nx-dia:hover { filter: brightness(1.25); }
@@ -46,16 +51,16 @@
         .nx-btn { border-radius: 9999px; padding: .55rem 1rem; font-weight: 600; font-size: .75rem; transition: opacity .2s, transform .1s; }
         .nx-btn:active { transform: scale(.97); }
         .nx-btn:disabled { opacity: .5; }
-        .nx-btn-primary { background: linear-gradient(135deg, var(--nx-accent), var(--nx-accent-2)); color: #fff; }
+        .nx-btn-primary { background: var(--gradient-accent, linear-gradient(135deg, #A3E635, #84CC16)); color: #141518; }
         .nx-btn-ghost { background: var(--nx-surface-2); border: 1px solid var(--nx-border); color: var(--nx-text); }
         .nx-input { width: 100%; background: var(--nx-surface-2); border: 1px solid var(--nx-border); color: var(--nx-text); border-radius: .85rem; padding: .5rem .75rem; font-size: .75rem; }
         .nx-input:focus { outline: none; border-color: var(--nx-accent); }
         .nx-fab { position: fixed; left: 1.25rem; bottom: 1.5rem; z-index: 45; width: 3.5rem; height: 3.5rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
-                  background: linear-gradient(135deg, var(--nx-accent), var(--nx-accent-3)); color: #fff; box-shadow: 0 10px 25px rgba(0,0,0,.35); }
+                  background: var(--gradient-accent, linear-gradient(135deg, #A3E635, #84CC16)); color: #141518; box-shadow: 0 10px 25px rgba(0,0,0,.35); }
         .nx-overlay { position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; }
         .nx-sheet { width: 100%; max-width: 28rem; max-height: 90vh; overflow-y: auto; background: var(--nx-surface); color: var(--nx-text); border-radius: 1.5rem 1.5rem 0 0; padding: 1.25rem; border: 1px solid var(--nx-border); }
         @media (min-width: 640px) { .nx-overlay { align-items: center; } .nx-sheet { border-radius: 1.5rem; } }
-        @keyframes nx-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(73,198,212,.55); } 50% { box-shadow: 0 0 0 14px rgba(73,198,212,0); } }
+        @keyframes nx-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(163,230,53,.55); } 50% { box-shadow: 0 0 0 14px rgba(163,230,53,0); } }
         .nx-cook { position: fixed; inset: 0; z-index: 60; background: var(--nx-surface-2); color: var(--nx-text); overflow-y: auto; }
         .nx-step { border-radius: 1rem; padding: 1rem; border: 1px solid var(--nx-border); background: var(--nx-surface); opacity: .55; }
         .nx-step.nx-actual { opacity: 1; border-color: var(--nx-accent); }
@@ -157,7 +162,7 @@
                             <span>Ambas metas</span>
                         </div>
                         <div class="flex items-center justify-end gap-1.5">
-                            <div class="nx-cell nx-ley" style="background: var(--nx-accent)"></div><span>Hoy</span>
+                            <div class="nx-cell nx-ley" style="background: var(--nx-hoy)"></div><span>Hoy</span>
                             <div class="nx-cell nx-ley ml-2" style="background: #f5a524"></div><span>Día que ves</span>
                             <div class="nx-cell nx-ley ml-2" data-n="libre"></div><span>Día libre</span>
                         </div>
@@ -253,7 +258,7 @@
                         return `
                         <div class="nx-step${i === actual ? " nx-actual" : i < actual ? " nx-hecho" : ""}" onclick="irAPaso(${i})">
                             <div class="flex gap-3">
-                                <span class="font-display font-bold" style="color: var(--nx-accent)">${i + 1}</span>
+                                <span class="font-display font-bold" style="color: var(--nx-accent-text)">${i + 1}</span>
                                 <p class="text-base leading-relaxed flex-1">${esc(p)}</p>
                             </div>
                             ${min ? `<button class="nx-btn nx-btn-ghost mt-3 text-[11px]" onclick="event.stopPropagation(); iniciarTemporizador(${min * 60}, 'Paso ${i + 1}')">${ico("temporizador")} <span>Temporizador ${min} min</span></button>` : ""}

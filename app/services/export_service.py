@@ -16,8 +16,8 @@ from app.services import dia_libre_service, plan_service
 MAX_DIAS = 366
 MACROS = ("calorias", "proteinas", "carbohidratos", "grasas")
 
-COLOR_CABECERA = "4981D4"
-COLOR_TITULO = "5749D4"
+COLOR_CABECERA = "4D7C0F"  # lima oscuro del icono
+COLOR_TITULO = "3F6212"
 # Semáforo por celda: verde dentro del ±10% de la meta, ámbar dentro del ±20%, rojo fuera
 FILL_OK = PatternFill("solid", start_color="C8EFD4", end_color="C8EFD4")
 FILL_AVISO = PatternFill("solid", start_color="FCE8B2", end_color="FCE8B2")

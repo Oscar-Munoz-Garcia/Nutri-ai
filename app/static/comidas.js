@@ -177,9 +177,9 @@
     let graficoRueda = null;
 
     const MACROS = [
-        { k: "prot", nombre: "Proteínas", corto: "P", color: () => colorMacro("--c-accent", "#49C6D4") },
-        { k: "carb", nombre: "Carbohidratos", corto: "C", color: () => colorMacro("--c-carb", "#2F64B3") },
-        { k: "gras", nombre: "Grasas", corto: "G", color: () => colorMacro("--c-fat", "#E0607E") }
+        { k: "prot", nombre: "Proteínas", corto: "P", color: () => colorMacro("--c-accent", "#A3E635") },
+        { k: "carb", nombre: "Carbohidratos", corto: "C", color: () => colorMacro("--c-carb", "#7DD3FC") },
+        { k: "gras", nombre: "Grasas", corto: "G", color: () => colorMacro("--c-fat", "#FDA4AF") }
     ];
 
     function colorMacro(variable, porDefecto) {
@@ -329,7 +329,7 @@
         document.getElementById("ca-vistas")?.classList.toggle("hidden", !!q);
         for (const v of ["recientes", "platos"]) {
             const chip = document.getElementById(`ca-vista-${v}`);
-            if (chip) chip.style.cssText = v === vista ? "border-color: var(--nx-accent); color: var(--nx-accent)" : "";
+            if (chip) chip.style.cssText = v === vista ? "border-color: var(--nx-accent); color: var(--nx-accent-text)" : "";
         }
         temporizadorBusqueda = setTimeout(async () => {
             const n = ++busquedaActual;
@@ -750,7 +750,7 @@
                     <div class="flex items-center gap-2" data-ing="${n}">
                         <span class="flex-1 min-w-0 truncate" translate="no">${esc(i.nombre)}</span>
                         <input type="number" inputmode="decimal" min="0" step="any" value="${i.valor}" oninput="cambiarIngredienteEdicion(${n}, this.value)" ${i.base > 0 ? "" : "disabled"}
-                               class="nx-input !w-[5.5rem] text-right font-semibold" style="color: var(--nx-accent)" aria-label="Cantidad">
+                               class="nx-input !w-[5.5rem] text-right font-semibold" style="color: var(--nx-accent-text)" aria-label="Cantidad">
                         <span class="w-14 text-xs nx-muted truncate" translate="no">${i.porUnidades ? esc(tr(i.unidad)) : "g"}</span>
                         <button type="button" class="nx-muted text-sm px-1" onclick="quitarIngredienteEdicion(${n})" aria-label="Quitar">${ico("cerrar")}</button>
                     </div>`).join("");
@@ -764,7 +764,7 @@
                 <div class="flex items-center justify-between px-4 py-3 border-b" style="border-color: var(--nx-border)">
                     <button type="button" class="text-xl nx-muted px-1" onclick="cerrarEditarRegistro()" aria-label="Volver">${ico("flecha-izq")}</button>
                     <h3 class="font-display font-semibold text-base">Editar registro</h3>
-                    <button type="button" id="ed-guardar" class="text-xl px-1" style="color: var(--nx-accent)" onclick="guardarEdicionRegistro()" aria-label="Guardar" title="Guardar">${ico("check")}</button>
+                    <button type="button" id="ed-guardar" class="text-xl px-1" style="color: var(--nx-accent-text)" onclick="guardarEdicionRegistro()" aria-label="Guardar" title="Guardar">${ico("check")}</button>
                 </div>
                 <div class="px-5 py-4 border-b" style="border-color: var(--nx-border)">
                     <h4 class="font-display font-bold text-2xl leading-tight" translate="no">${esc(r.nombre)}</h4>
@@ -778,19 +778,19 @@
                     </div>` : `
                     <label class="flex items-center justify-between gap-3">
                         <span>Tamaño de ración</span>
-                        <select id="ed-racion" onchange="cambiarRacionEdicion(this.value)" class="nx-input !w-auto min-w-[8.5rem] text-right font-semibold" style="color: var(--nx-accent)" translate="no">
+                        <select id="ed-racion" onchange="cambiarRacionEdicion(this.value)" class="nx-input !w-auto min-w-[8.5rem] text-right font-semibold" style="color: var(--nx-accent-text)" translate="no">
                             ${opciones.map(o => `<option value="${o.id}" ${o.id === edicion.racion ? "selected" : ""}>${esc(o.etiqueta)}</option>`).join("")}
                         </select>
                     </label>
                     <label class="flex items-center justify-between gap-3">
                         <span>Número de raciones</span>
                         <input id="ed-numero" type="number" inputmode="decimal" min="0" step="any" value="${edicion.numero}" oninput="cambiarNumeroEdicion(this.value)"
-                               class="nx-input !w-[6.5rem] text-right font-semibold" style="color: var(--nx-accent)">
+                               class="nx-input !w-[6.5rem] text-right font-semibold" style="color: var(--nx-accent-text)">
                     </label>`}
                     ${comidasDelDia().length || r.comida ? `
                     <label class="flex items-center justify-between gap-3">
                         <span>Comida del plan</span>
-                        <select id="ed-comida" onchange="cambiarComidaEdicion(this.value)" class="nx-input !w-auto min-w-[8.5rem] text-right font-semibold" style="color: var(--nx-accent)">
+                        <select id="ed-comida" onchange="cambiarComidaEdicion(this.value)" class="nx-input !w-auto min-w-[8.5rem] text-right font-semibold" style="color: var(--nx-accent-text)">
                             ${(comidasDelDia().some(c => igual(c, r.comida)) || !r.comida ? "" : `<option value="${esc(r.comida)}" selected>${esc(r.comida)}</option>`)}
                             ${r.comida ? "" : `<option value="" selected>${tr("Sin comida asignada")}</option>`}
                             ${comidasDelDia().map(c => `<option value="${esc(c)}" ${igual(c, r.comida) ? "selected" : ""}>${esc(c)}</option>`).join("")}
