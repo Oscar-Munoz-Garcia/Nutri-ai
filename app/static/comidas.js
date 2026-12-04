@@ -363,6 +363,22 @@
         { k: "gras", nombre: "Grasas", corto: "G", color: () => colorMacro("--c-fat", "#FDA4AF") }
     ];
 
+    // Opcionales de cada alimento (null = no se sabe): grasas saturadas, azúcares y fibra
+    const EXTRAS = [
+        { k: "sat", campo: "saturadas", nombre: "Saturadas" },
+        { k: "azu", campo: "azucares", nombre: "Azúcares" },
+        { k: "fib", campo: "fibra", nombre: "Fibra" }
+    ];
+    const extrasDe = (a, sufijo) => Object.fromEntries(EXTRAS.map(x => [x.k, a?.[`${x.campo}${sufijo}`] ?? null]));
+    const escalarExtras = (base, f) => Object.fromEntries(EXTRAS.map(x => [x.k, base?.[x.k] != null ? base[x.k] * f : null]));
+
+    // «De las cuales: Saturadas 2 g · Azúcares 5 g · Fibra 3 g» con los que se sepan
+    function lineaExtras(m) {
+        const hay = EXTRAS.filter(x => m?.[x.k] != null);
+        if (!hay.length) return "";
+        return `<p class="text-[10px] nx-muted text-center">${hay.map(x => `<span>${x.nombre}</span> ${r1(m[x.k])} g`).join(" · ")}</p>`;
+    }
+
     function colorMacro(variable, porDefecto) {
         try { return (typeof colorTema === "function" && colorTema(variable)) || porDefecto; } catch (e) { return porDefecto; }
     }
@@ -380,7 +396,7 @@
             // Unidad nueva de un alimento con valores por 100 g: sale del peso de una unidad
             if (u.nueva && !a.propia) {
                 const f = (parseFloat(u.gramos) || 0) / 100;
-                return { kcal: a.por100.kcal * f, prot: a.por100.prot * f, carb: a.por100.carb * f, gras: a.por100.gras * f };
+                return { kcal: a.por100.kcal * f, prot: a.por100.prot * f, carb: a.por100.carb * f, gras: a.por100.gras * f, ...escalarExtras(a.por100, f) };
             }
             return u.por;
         }
@@ -424,7 +440,7 @@
         let kcal = base.kcal;
         // En un alimento propio sin kcal se calculan con los macros
         if (!kcal) kcal = base.prot * 4 + base.carb * 4 + base.gras * 9;
-        return { kcal: kcal * f, prot: base.prot * f, carb: base.carb * f, gras: base.gras * f };
+        return { kcal: kcal * f, prot: base.prot * f, carb: base.carb * f, gras: base.gras * f, ...escalarExtras(base, f) };
     }
 
     // % de cada macro sobre el total de gramos de macros (0 C, 20 P, 20 G -> 0 %, 50 %, 50 %)
@@ -434,8 +450,15 @@
     }
 
     function sumar(lista) {
-        return lista.map(macrosDe).reduce((s, m) => ({ kcal: s.kcal + m.kcal, prot: s.prot + m.prot, carb: s.carb + m.carb, gras: s.gras + m.gras }),
+        const todos = lista.map(macrosDe);
+        const total = todos.reduce((s, m) => ({ kcal: s.kcal + m.kcal, prot: s.prot + m.prot, carb: s.carb + m.carb, gras: s.gras + m.gras }),
             { kcal: 0, prot: 0, carb: 0, gras: 0 });
+        // Un opcional se suma solo con los alimentos que lo tienen
+        for (const x of EXTRAS) {
+            const con = todos.filter(m => m[x.k] != null);
+            total[x.k] = con.length ? con.reduce((s, m) => s + m[x.k], 0) : null;
+        }
+        return total;
     }
 
     function abrirAnadirAlimentos(comida) {
@@ -570,11 +593,11 @@
         // Si el alimento va por unidades (1 huevo es 1 huevo, pese lo que pese) se añade 1 unidad
         const unidadInfo = a.unidad ? {
             unidad: a.unidad, gramos: a.gramos_unidad,
-            por: { kcal: a.calorias_unidad, prot: a.proteinas_unidad, carb: a.carbohidratos_unidad, gras: a.grasas_unidad }
+            por: { kcal: a.calorias_unidad, prot: a.proteinas_unidad, carb: a.carbohidratos_unidad, gras: a.grasas_unidad, ...extrasDe(a, "_unidad") }
         } : null;
         nuevoAlimento({
             nombre: ingles() && a.nombre_en ? a.nombre_en : a.nombre, origen: a.origen, propia: false,
-            por100: { kcal: a.calorias_100g, prot: a.proteinas_100g, carb: a.carbohidratos_100g, gras: a.grasas_100g },
+            por100: { kcal: a.calorias_100g, prot: a.proteinas_100g, carb: a.carbohidratos_100g, gras: a.grasas_100g, ...extrasDe(a, "_100g") },
             unidadInfo, unidadGuardada: unidadInfo, modo: unidadInfo ? "u" : "g", cantidad: 1
         });
     }
@@ -590,7 +613,8 @@
                 <div><span class="block font-bold text-xs">${Math.round(m.kcal)}</span><span class="nx-muted">kcal</span></div>
                 ${MACROS.map(x => `<div><span class="block font-bold text-xs" style="color:${x.color()}">${r1(m[x.k])} g</span><span class="nx-muted">${x.corto} · ${pct[x.k]}%</span></div>`).join("")}
             </div>
-            <div class="ca-barra">${MACROS.map(x => `<div style="width:${pct[x.k]}%; background:${x.color()}"></div>`).join("")}</div>`;
+            <div class="ca-barra">${MACROS.map(x => `<div style="width:${pct[x.k]}%; background:${x.color()}"></div>`).join("")}</div>
+            ${lineaExtras(m)}`;
     }
 
     // Ración con la que se añade cada alimento: gramos, su unidad (huevo, cucharada...) u otra unidad nueva
@@ -611,7 +635,11 @@
         const cuatro = (i, v, fn) => `
             <div class="grid grid-cols-4 gap-1.5">
                 ${campoValor(i, "kcal", v.kcal, "kcal", fn)}${campoValor(i, "prot", v.prot, "Prot", fn)}${campoValor(i, "carb", v.carb, "Carbs", fn)}${campoValor(i, "gras", v.gras, "Grasas", fn)}
-            </div>`;
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+                ${EXTRAS.map(x => campoValor(i, x.k, v[x.k], x.nombre, fn)).join("")}
+            </div>
+            <p class="text-[9px] nx-muted">Saturadas, azúcares y fibra: opcionales.</p>`;
 
         lista.innerHTML = hoja.alimentos.map((a, i) => {
             const porUnidad = a.modo === "u";
@@ -693,7 +721,9 @@
         refrescarAlimento(i);
     }
 
-    function cambiarPorUnidad(i, k, valor) { hoja.alimentos[i].unidadInfo.por[k] = parseFloat(valor) || 0; refrescarAlimento(i); }
+    // Un opcional vacío (saturadas, azúcares, fibra) es que no se sabe, no 0
+    const valorCampo = (k, valor) => EXTRAS.some(x => x.k === k) && String(valor).trim() === "" ? null : (parseFloat(valor) || 0);
+    function cambiarPorUnidad(i, k, valor) { hoja.alimentos[i].unidadInfo.por[k] = valorCampo(k, valor); refrescarAlimento(i); }
 
     function refrescarAlimento(i) {
         const cont = document.getElementById(`ca-macros-${i}`);
@@ -702,7 +732,7 @@
     }
 
     function cambiarGramosAlimento(i, valor) { hoja.alimentos[i].gramos = parseFloat(valor) || 0; refrescarAlimento(i); }
-    function cambiarPor100(i, k, valor) { hoja.alimentos[i].por100[k] = parseFloat(valor) || 0; refrescarAlimento(i); }
+    function cambiarPor100(i, k, valor) { hoja.alimentos[i].por100[k] = valorCampo(k, valor); refrescarAlimento(i); }
     function cambiarNombreAlimento(i, valor) { hoja.alimentos[i].nombre = valor; actualizarResumen(); }
     function cambiarCantidadReceta(i, valor) {
         const a = hoja.alimentos[i];
@@ -864,6 +894,7 @@
                     body: JSON.stringify({
                         nombre, calorias: r1(m.kcal), proteinas: r1(m.prot), carbohidratos: r1(m.carb),
                         grasas: r1(m.gras), gramos: gramos ? r1(gramos) : null, comida: a.comida || null,
+                        ...Object.fromEntries(EXTRAS.map(x => [x.campo, m[x.k] != null ? r1(m[x.k]) : null])),
                         unidad: porUnidad ? a.unidadInfo.unidad.trim() : null, cantidad: porUnidad ? a.cantidad : null,
                         // Un plato con ingredientes los guarda (por las raciones comidas) para cambiarlos solo ese día
                         ingredientes: a.filas ? ingredientesDeFilas(a.filas) : null,
@@ -895,6 +926,7 @@
 
     function racionesDeRegistro(r) {
         const tot = { kcal: r.calorias, prot: r.proteinas, carb: r.carbohidratos, gras: r.grasas };
+        for (const x of EXTRAS) if (r[x.campo] != null) tot[x.k] = r[x.campo];
         const div = (d) => Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, v / d]));
         const opciones = [];
         if (r.gramos) {
@@ -989,6 +1021,7 @@
                     <div id="ed-macros" class="flex-1 grid grid-cols-3 gap-1 text-center"></div>
                 </div>
                 <p class="px-5 text-[10px] nx-muted">% de las calorías que aporta cada macro.</p>
+                <div id="ed-extras" class="px-5 pt-2"></div>
                 <p id="ed-error" class="px-5 pt-2 text-[11px] text-rose-400 hidden"></p>
                 <div class="p-4 flex gap-2">
                     <button type="button" class="nx-btn nx-btn-ghost flex-1" onclick="eliminarDesdeEdicion()">${ico("papelera")} Eliminar</button>
@@ -1033,7 +1066,7 @@
             if (!a || !edicion || edicion.registro.id !== r.id) return;
             edicion.opciones.push({
                 id: "u", etiqueta: `1 ${tr(a.unidad)}${a.gramos_unidad ? ` (${r1(a.gramos_unidad)} g)` : ""}`, unidad: a.unidad, gramos: a.gramos_unidad,
-                por: { kcal: a.calorias_unidad, prot: a.proteinas_unidad, carb: a.carbohidratos_unidad, gras: a.grasas_unidad }
+                por: { kcal: a.calorias_unidad, prot: a.proteinas_unidad, carb: a.carbohidratos_unidad, gras: a.grasas_unidad, ...extrasDe(a, "_unidad") }
             });
             const select = document.getElementById("ed-racion");
             if (select) select.insertAdjacentHTML("beforeend", `<option value="u">${esc(edicion.opciones.at(-1).etiqueta)}</option>`);
@@ -1059,7 +1092,21 @@
         }
         const o = edicion.opciones.find(x => x.id === edicion.racion);
         const n = parseFloat(edicion.numero) || 0;
-        return { o, n, m: { kcal: o.por.kcal * n, prot: o.por.prot * n, carb: o.por.carb * n, gras: o.por.gras * n } };
+        return { o, n, m: { kcal: o.por.kcal * n, prot: o.por.prot * n, carb: o.por.carb * n, gras: o.por.gras * n, ...escalarExtras(o.por, n) } };
+    }
+
+    // Saturadas, azúcares y fibra del registro para lo que se ve: los de la ración elegida o, si no los tiene,
+    // los apuntados escalados con su macro (igual que hace el servidor al guardar sin ellos)
+    function extrasEdicion(m) {
+        const r = edicion.registro;
+        const de = { sat: ["gras", "grasas"], azu: ["carb", "carbohidratos"], fib: ["carb", "carbohidratos"] };
+        return Object.fromEntries(EXTRAS.map(x => {
+            if (m[x.k] != null) return [x.k, m[x.k]];
+            if (r[x.campo] == null) return [x.k, null];
+            const [k, campo] = de[x.k];
+            const base = r[campo] || r.calorias, ahora = r[campo] ? m[k] : m.kcal;
+            return [x.k, base ? r[x.campo] * ahora / base : r[x.campo]];
+        }));
     }
 
     function cambiarRacionEdicion(id) {
@@ -1099,6 +1146,20 @@
                 <span class="block font-display text-lg font-bold leading-tight">${r1(m[x.k])} g</span>
                 <span class="block text-[11px] nx-muted">${x.nombre}</span>
             </div>`).join("");
+        const extras = document.getElementById("ed-extras");
+        if (extras) {
+            // Siempre a la vista al pulsar un alimento del día; «—» si no se sabe
+            const e = extrasEdicion(m);
+            extras.innerHTML = `
+                <div class="grid grid-cols-3 gap-1 text-center py-2 border-t" style="border-color: var(--nx-border)">
+                    ${EXTRAS.map(x => `
+                    <div>
+                        <span class="block text-sm font-semibold">${e[x.k] != null ? `${r1(e[x.k])} g` : "—"}</span>
+                        <span class="block text-[10px] nx-muted">${x.nombre}</span>
+                    </div>`).join("")}
+                </div>
+                <p class="text-[10px] nx-muted text-center pb-1">De las grasas: saturadas. De los carbohidratos: azúcares y fibra.</p>`;
+        }
         const btn = document.getElementById("ed-guardar");
         if (btn) btn.disabled = !(n > 0);
 
@@ -1158,7 +1219,9 @@
         const cuerpo = {
             nombre: r.nombre, calorias: r1(m.kcal), proteinas: r1(m.prot), carbohidratos: r1(m.carb), grasas: r1(m.gras),
             comida: edicion.comida || null, gramos: gramos ? r1(gramos) : null,
-            unidad: porUnidad ? o.unidad : null, cantidad: porUnidad ? Math.round(n * 100) / 100 : null
+            unidad: porUnidad ? o.unidad : null, cantidad: porUnidad ? Math.round(n * 100) / 100 : null,
+            // Los que no se saben para esta ración los escala el servidor con su macro
+            ...Object.fromEntries(EXTRAS.filter(x => m[x.k] != null).map(x => [x.campo, r1(m[x.k])]))
         };
         return enviarEdicion(r, cuerpo);
     }

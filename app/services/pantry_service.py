@@ -12,6 +12,10 @@ from app.db.models import PantryDB
 CAMPOS_100G = ("calorias_100g", "proteinas_100g", "carbohidratos_100g", "grasas_100g")
 CAMPOS_UNIDAD = ("calorias_unidad", "proteinas_unidad", "carbohidratos_unidad", "grasas_unidad")
 CAMPOS_REGISTRO = ("calorias", "proteinas", "carbohidratos", "grasas")
+# Opcionales (null = no se sabe): grasas saturadas, azúcares y fibra
+EXTRAS_100G = ("saturadas_100g", "azucares_100g", "fibra_100g")
+EXTRAS_UNIDAD = ("saturadas_unidad", "azucares_unidad", "fibra_unidad")
+EXTRAS_REGISTRO = ("saturadas", "azucares", "fibra")
 
 
 def _r1(x: Optional[float]) -> Optional[float]:
@@ -27,7 +31,9 @@ def _a_modelo(item: PantryDB) -> AlimentoPantry:
         unidad=item.unidad or None,
         gramos_unidad=item.gramos_unidad,
         **{c: _r1(getattr(item, c) or 0.0) for c in CAMPOS_100G},
-        **{c: _r1(getattr(item, c)) if item.unidad else None for c in CAMPOS_UNIDAD}
+        **{c: _r1(getattr(item, c)) if item.unidad else None for c in CAMPOS_UNIDAD},
+        **{c: _r1(getattr(item, c)) for c in EXTRAS_100G},
+        **{c: _r1(getattr(item, c)) if item.unidad else None for c in EXTRAS_UNIDAD}
     )
 
 
@@ -53,6 +59,14 @@ def _poner_valores(item: PantryDB, alimento: AlimentoPantryEntrada) -> None:
         if valor is None and unidad and alimento.gramos_unidad:
             valor = getattr(alimento, c100) * alimento.gramos_unidad / 100
         setattr(item, c, _r1(valor or 0.0) if unidad else None)
+    # Los opcionales se quedan vacíos si no se ponen (por unidad, salen de los de 100 g si se sabe el peso)
+    for c in EXTRAS_100G:
+        setattr(item, c, _r1(getattr(alimento, c)))
+    for c, c100 in zip(EXTRAS_UNIDAD, EXTRAS_100G):
+        valor = getattr(alimento, c)
+        if valor is None and unidad and alimento.gramos_unidad and getattr(alimento, c100) is not None:
+            valor = getattr(alimento, c100) * alimento.gramos_unidad / 100
+        setattr(item, c, _r1(valor) if unidad else None)
 
 
 def obtener_despensa(usuario_id: int) -> List[AlimentoPantry]:
@@ -135,11 +149,18 @@ def recordar_desde_registro(registro: RegistroConsumo, usuario_id: int, fecha: O
             f = 100 / registro.gramos
             for c, campo in zip(CAMPOS_100G, CAMPOS_REGISTRO):
                 setattr(item, c, _r1(getattr(registro, campo) * f))
+            # Los opcionales solo se cambian si vienen en lo apuntado
+            for c, campo in zip(EXTRAS_100G, EXTRAS_REGISTRO):
+                if getattr(registro, campo) is not None:
+                    setattr(item, c, _r1(getattr(registro, campo) * f))
         if por_unidades:
             item.unidad = unidad
             item.gramos_unidad = _r1(registro.gramos / registro.cantidad) if registro.gramos else item.gramos_unidad
             for c, campo in zip(CAMPOS_UNIDAD, CAMPOS_REGISTRO):
                 setattr(item, c, _r1(getattr(registro, campo) / registro.cantidad))
+            for c, campo in zip(EXTRAS_UNIDAD, EXTRAS_REGISTRO):
+                if getattr(registro, campo) is not None:
+                    setattr(item, c, _r1(getattr(registro, campo) / registro.cantidad))
         db.commit()
         db.refresh(item)
         return _a_modelo(item)

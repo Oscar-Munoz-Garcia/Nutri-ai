@@ -18,6 +18,13 @@ class AlimentoPantryEntrada(BaseModel):
     proteinas_unidad: Optional[float] = Field(default=None, ge=0)
     carbohidratos_unidad: Optional[float] = Field(default=None, ge=0)
     grasas_unidad: Optional[float] = Field(default=None, ge=0)
+    # Opcionales: grasas saturadas (de las grasas), azúcares y fibra (de los carbohidratos); null = no se sabe
+    saturadas_100g: Optional[float] = Field(default=None, ge=0, description="Grasas saturadas por 100 g (opcional)")
+    azucares_100g: Optional[float] = Field(default=None, ge=0, description="Azúcares por 100 g (opcional)")
+    fibra_100g: Optional[float] = Field(default=None, ge=0, description="Fibra por 100 g (opcional)")
+    saturadas_unidad: Optional[float] = Field(default=None, ge=0)
+    azucares_unidad: Optional[float] = Field(default=None, ge=0)
+    fibra_unidad: Optional[float] = Field(default=None, ge=0)
 
 
 class AlimentoPantry(AlimentoPantryEntrada):

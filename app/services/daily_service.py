@@ -53,6 +53,30 @@ def _json_ingredientes(registro: RegistroConsumo) -> Optional[str]:
     return json.dumps([i.model_dump(exclude_none=True) for i in registro.ingredientes], ensure_ascii=False)
 
 
+# Opcionales: grasas saturadas (parte de las grasas), azúcares y fibra (parte de los carbohidratos),
+# con el macro del que salen para escalarlos al cambiar la cantidad
+EXTRAS = {"saturadas": "grasas", "azucares": "carbohidratos", "fibra": "carbohidratos"}
+
+
+def _r1(x: Optional[float]) -> Optional[float]:
+    return None if x is None else round(float(x), 1)
+
+
+def _extras_corregidos(r: RegistroConsumoDB, datos: RegistroConsumo) -> dict:
+    """Los que vienen en la corrección se guardan tal cual; los que no vienen pero ya estaban se escalan con
+    su macro (80 g que eran 100 g: 0,8 veces las grasas y 0,8 veces las saturadas)."""
+    nuevos = {}
+    for c, macro in EXTRAS.items():
+        valor, antes = getattr(datos, c), getattr(r, c)
+        if valor is None and antes is not None:
+            base, ahora = getattr(r, macro) or 0, getattr(datos, macro) or 0
+            if not base:
+                base, ahora = r.calorias or 0, datos.calorias or 0
+            valor = antes * ahora / base if base else antes
+        nuevos[c] = _r1(valor)
+    return nuevos
+
+
 def registrar_consumo(registro: RegistroConsumo, usuario_id: int, fecha: Optional[str] = None) -> RegistroConsumo:
     fecha_target = fecha or _fecha_hoy()
     registro = _con_ingredientes(registro)
@@ -70,7 +94,8 @@ def registrar_consumo(registro: RegistroConsumo, usuario_id: int, fecha: Optiona
             gramos=registro.gramos,
             unidad=(registro.unidad or "").strip() or None,
             cantidad=registro.cantidad if (registro.unidad or "").strip() else None,
-            ingredientes=_json_ingredientes(registro)
+            ingredientes=_json_ingredientes(registro),
+            **{c: _r1(getattr(registro, c)) for c in EXTRAS}
         )
         db.add(nuevo)
         db.commit()
@@ -94,6 +119,7 @@ def actualizar_registro_consumo(registro_id: int, datos: RegistroConsumo, usuari
         if not r:
             return None
         datos = _con_ingredientes(datos)
+        extras = _extras_corregidos(r, datos)  # antes de cambiar los macros: se escalan con ellos
         r.nombre = datos.nombre
         r.calorias, r.proteinas, r.carbohidratos, r.grasas = datos.calorias, datos.proteinas, datos.carbohidratos, datos.grasas
         r.comida = (datos.comida or "").strip() or None
@@ -101,6 +127,8 @@ def actualizar_registro_consumo(registro_id: int, datos: RegistroConsumo, usuari
         r.unidad = (datos.unidad or "").strip() or None
         r.cantidad = datos.cantidad if r.unidad else None
         r.ingredientes = _json_ingredientes(datos)
+        for c, v in extras.items():
+            setattr(r, c, v)
         db.commit()
         return _a_registro(r)
     finally:
@@ -118,7 +146,8 @@ def _leer_ingredientes(valor: Optional[str]):
 def _a_registro(r: RegistroConsumoDB) -> RegistroConsumo:
     return RegistroConsumo(id=r.id, nombre=r.nombre, calorias=r.calorias, proteinas=r.proteinas,
                            carbohidratos=r.carbohidratos, grasas=r.grasas, comida=r.comida, gramos=r.gramos,
-                           unidad=r.unidad, cantidad=r.cantidad, ingredientes=_leer_ingredientes(r.ingredientes))
+                           unidad=r.unidad, cantidad=r.cantidad, ingredientes=_leer_ingredientes(r.ingredientes),
+                           saturadas=r.saturadas, azucares=r.azucares, fibra=r.fibra)
 
 
 def eliminar_registro_consumo(registro_id: int, usuario_id: int) -> bool:

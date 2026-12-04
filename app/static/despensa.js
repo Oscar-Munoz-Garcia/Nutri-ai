@@ -8,6 +8,13 @@
     const r1 = (x) => Math.round((x || 0) * 10) / 10;
     const normal = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+    // Opcionales: grasas saturadas (de las grasas), azúcares y fibra (de los carbohidratos)
+    const EXTRAS = [
+        { k: "sat", campo: "saturadas", nombre: "Saturadas" },
+        { k: "azu", campo: "azucares", nombre: "Azúcares" },
+        { k: "fib", campo: "fibra", nombre: "Fibra" }
+    ];
+
     let alimentos = [];
     let editando = null; // { id|null, modo: "g"|"u" }
 
@@ -28,6 +35,12 @@
         return `${Math.round(kcal || 0)} kcal · P ${r1(p)}g · C ${r1(c)}g · G ${r1(g)}g`;
     }
 
+    // «Saturadas 2 g · Azúcares 5 g · Fibra 3 g» con los que se sepan (vacío si ninguno)
+    function valoresExtra(a, sufijo) {
+        return EXTRAS.filter(x => a[`${x.campo}${sufijo}`] != null)
+            .map(x => `<span>${x.nombre}</span> ${r1(a[`${x.campo}${sufijo}`])} g`).join(" · ");
+    }
+
     function pintarDespensa() {
         const cont = document.getElementById("despensaList");
         if (!cont) return;
@@ -41,7 +54,9 @@
             cont.innerHTML = '<p class="font-mono text-[11px] text-center text-zinc-500 py-3">Ningún alimento coincide con la búsqueda.</p>';
             return;
         }
-        cont.innerHTML = lista.map(a => `
+        cont.innerHTML = lista.map(a => {
+            const extra = valoresExtra(a, a.unidad ? "_unidad" : "_100g");
+            return `
             <div role="button" tabindex="0" onclick="abrirAlimentoDespensa('${esc(a.id)}')" onkeydown="if (event.key === 'Enter') abrirAlimentoDespensa('${esc(a.id)}')"
                  class="p-3 bg-canvas border border-panelBorder hover:border-matcha/60 rounded-xl flex justify-between items-center gap-2 font-mono text-[11px] cursor-pointer transition">
                 <div class="min-w-0">
@@ -49,15 +64,25 @@
                     ${a.unidad
                         ? `<span class="text-zinc-500 text-[9px]"><span translate="no">1 ${esc(tr(a.unidad))}</span>${a.gramos_unidad ? ` (${r1(a.gramos_unidad)} g)` : ""}: <span>${valores(a.calorias_unidad, a.proteinas_unidad, a.carbohidratos_unidad, a.grasas_unidad)}</span></span>`
                         : `<span class="text-zinc-500 text-[9px]">Por 100 g: ${valores(a.calorias_100g, a.proteinas_100g, a.carbohidratos_100g, a.grasas_100g)}</span>`}
+                    ${extra ? `<span class="text-zinc-500 text-[9px] block">${extra}</span>` : ""}
                 </div>
                 <span class="shrink-0 text-[9px] uppercase border border-panelBorder text-zinc-400 px-1.5 py-0.5 rounded" translate="no">${a.unidad ? esc(tr(a.unidad)) : "100 g"}</span>
-            </div>`).join("");
+            </div>`;
+        }).join("");
     }
 
     // ---------- HOJA PARA AÑADIR O EDITAR UN ALIMENTO ----------
     function campo(id, etiqueta, valor, extra = "") {
         return `<label class="text-[10px] nx-muted space-y-1 block">${etiqueta}
             <input id="${id}" type="number" inputmode="decimal" min="0" step="0.1" value="${valor ?? ""}" class="nx-input text-center" ${extra}></label>`;
+    }
+
+    // Fila de opcionales bajo los 4 valores: saturadas, azúcares y fibra
+    function camposExtra(pre, a, sufijo) {
+        return `
+                    <div class="grid grid-cols-3 gap-1.5">
+                        ${EXTRAS.map(x => campo(`${pre}-${x.k}`, x.nombre, a?.[`${x.campo}${sufijo}`], 'placeholder="—"')).join("")}
+                    </div>`;
     }
 
     function abrirAlimentoDespensa(id) {
@@ -94,12 +119,15 @@
                     <div class="grid grid-cols-4 gap-1.5">
                         ${campo("dp-u-kcal", "kcal", a?.calorias_unidad)}${campo("dp-u-prot", "Prot", a?.proteinas_unidad)}${campo("dp-u-carb", "Carbs", a?.carbohidratos_unidad)}${campo("dp-u-gras", "Grasas", a?.grasas_unidad)}
                     </div>
+                    ${camposExtra("dp-u", a, "_unidad")}
                 </div>
                 <div id="dp-valores-g" class="space-y-1">
                     <span class="text-[10px] nx-muted block">Valores por 100 g</span>
                     <div class="grid grid-cols-4 gap-1.5">
                         ${campo("dp-g-kcal", "kcal", a?.calorias_100g)}${campo("dp-g-prot", "Prot", a?.proteinas_100g)}${campo("dp-g-carb", "Carbs", a?.carbohidratos_100g)}${campo("dp-g-gras", "Grasas", a?.grasas_100g)}
                     </div>
+                    ${camposExtra("dp-g", a, "_100g")}
+                    <p class="text-[10px] nx-muted">Saturadas, azúcares y fibra son opcionales: saturadas de las grasas; azúcares y fibra de los carbohidratos.</p>
                 </div>
                 <p id="dp-error" class="text-[11px] text-rose-400 hidden"></p>
                 <div class="flex gap-2">
@@ -133,7 +161,7 @@
     function desdeGramosUnidad() {
         const g = parseFloat(document.getElementById("dp-gramos-unidad").value);
         if (!(g > 0)) return;
-        for (const k of ["kcal", "prot", "carb", "gras"]) {
+        for (const k of ["kcal", "prot", "carb", "gras", "sat", "azu", "fib"]) {
             const v100 = parseFloat(document.getElementById(`dp-g-${k}`).value);
             const campoU = document.getElementById(`dp-u-${k}`);
             if (!isNaN(v100) && (campoU.value === "" || campoU.dataset.auto === "1")) {
@@ -168,6 +196,11 @@
             calorias_unidad: u ? num("dp-u-kcal") : null, proteinas_unidad: u ? num("dp-u-prot") : null,
             carbohidratos_unidad: u ? num("dp-u-carb") : null, grasas_unidad: u ? num("dp-u-gras") : null
         };
+        // Opcionales: vacíos = no se saben
+        for (const x of EXTRAS) {
+            datos[`${x.campo}_100g`] = num(`dp-g-${x.k}`);
+            datos[`${x.campo}_unidad`] = u ? num(`dp-u-${x.k}`) : null;
+        }
         try {
             const res = await fetch(editando.id ? `${API_BASE}/despensa/${encodeURIComponent(editando.id)}` : `${API_BASE}/despensa`, {
                 method: editando.id ? "PUT" : "POST",

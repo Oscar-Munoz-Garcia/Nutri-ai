@@ -90,6 +90,15 @@ def buscar_alimento(usuario_id: int, args: dict) -> dict:
     }
 
 
+# Opcionales: grasas saturadas (de las grasas), azúcares y fibra (de los carbohidratos)
+_EXTRAS = ("saturadas", "azucares", "fibra")
+
+
+def _extras(alimento, sufijo: str, f: float) -> dict:
+    """Los opcionales de un alimento ya guardado, para la cantidad comida (los que no se saben no se ponen)."""
+    return {e: getattr(alimento, f"{e}{sufijo}") * f for e in _EXTRAS if getattr(alimento, f"{e}{sufijo}") is not None}
+
+
 def _resultado_busqueda(a) -> dict:
     datos = {
         "nombre": a.nombre,
@@ -106,7 +115,10 @@ def _resultado_busqueda(a) -> dict:
         datos["por_unidad"] = {
             "unidad": a.unidad, "gramos_unidad": a.gramos_unidad, "calorias": _r1(a.calorias_unidad),
             "proteinas": _r1(a.proteinas_unidad), "carbohidratos": _r1(a.carbohidratos_unidad), "grasas": _r1(a.grasas_unidad),
+            **{e: _r1(getattr(a, f"{e}_unidad")) for e in _EXTRAS if getattr(a, f"{e}_unidad") is not None},
         }
+    # Opcionales: solo si se saben
+    datos.update({e: _r1(getattr(a, f"{e}_100g")) for e in _EXTRAS if getattr(a, f"{e}_100g") is not None})
     return datos
 
 
@@ -147,12 +159,14 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
     totales = [_numero(item, c) for c in ("calorias", "proteinas", "carbohidratos", "grasas")]
     por100 = [_numero(item, c) for c in ("calorias_100g", "proteinas_100g", "carbohidratos_100g", "grasas_100g")]
     origen = "claude"
+    extras = {}
 
     if any(v is not None for v in totales):
         # Macros totales que da Claude (un plato de restaurante, una etiqueta...)
         if any(v is None for v in totales):
             raise ErrorHerramienta(f"'{nombre}': con macros totales hacen falta los cuatro (calorias, proteinas, carbohidratos, grasas).")
         kcal, prot, carb, gras = totales
+        extras = {e: v for e in _EXTRAS if (v := _numero(item, e)) is not None}
         if not (unidad and unidades):
             unidad = unidades = None
     elif any(v is not None for v in por100):
@@ -162,6 +176,7 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
             raise ErrorHerramienta(f"'{nombre}': indica los gramos que se ha comido.")
         f = gramos / 100
         kcal, prot, carb, gras = (v * f for v in por100)
+        extras = {e: v * f for e in _EXTRAS if (v := _numero(item, f"{e}_100g")) is not None}
         unidad = unidades = None
     else:
         alimento = _elegir_alimento(usuario_id, nombre)
@@ -193,6 +208,7 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
                 gramos = alimento.gramos_unidad * unidades
             kcal, prot, carb, gras = (alimento.calorias_unidad * unidades, alimento.proteinas_unidad * unidades,
                                       alimento.carbohidratos_unidad * unidades, alimento.grasas_unidad * unidades)
+            extras = _extras(alimento, "_unidad", unidades)
         else:
             if gramos is None:
                 raise ErrorHerramienta(f"'{nombre}': indica los gramos que se ha comido.")
@@ -202,16 +218,18 @@ def _preparar(usuario_id: int, item: dict, comida: Optional[str]) -> RegistroCon
                 unidad, unidades = alimento.unidad, gramos / alimento.gramos_unidad
                 kcal, prot, carb, gras = (alimento.calorias_unidad * unidades, alimento.proteinas_unidad * unidades,
                                           alimento.carbohidratos_unidad * unidades, alimento.grasas_unidad * unidades)
+                extras = _extras(alimento, "_unidad", unidades)
             else:
                 f = gramos / 100
                 kcal, prot, carb, gras = (alimento.calorias_100g * f, alimento.proteinas_100g * f,
                                           alimento.carbohidratos_100g * f, alimento.grasas_100g * f)
+                extras = _extras(alimento, "_100g", f)
 
     return RegistroConsumo(nombre=nombre[:120], calorias=round(kcal, 1), proteinas=round(prot, 1),
                            carbohidratos=round(carb, 1), grasas=round(gras, 1), comida=comida,
                            gramos=round(gramos, 1) if gramos else None, unidad=unidad,
                            cantidad=round(unidades, 2) if unidad and unidades else None, origen=origen,
-                           ingredientes=ingredientes)
+                           ingredientes=ingredientes, **{e: round(v, 1) for e, v in extras.items()})
 
 
 def _totales(resumen) -> dict:
@@ -228,6 +246,7 @@ def _totales(resumen) -> dict:
 def _registro(r: RegistroConsumo) -> dict:
     datos = {"id": r.id, "nombre": r.nombre, "comida": r.comida, "gramos": r.gramos, "calorias": r.calorias,
              "proteinas": r.proteinas, "carbohidratos": r.carbohidratos, "grasas": r.grasas}
+    datos.update({e: getattr(r, e) for e in _EXTRAS if getattr(r, e) is not None})
     if r.unidad:
         datos.update(unidad=r.unidad, unidades=r.cantidad)
     if r.ingredientes:
@@ -289,6 +308,7 @@ def _preparar_despensa(usuario_id: int, item: dict) -> AlimentoPantryEntrada:
         raise ErrorHerramienta(f"'{nombre}': con valores por unidad hacen falta los cuatro.")
     if tieneu and not unidad:
         raise ErrorHerramienta(f"'{nombre}': con valores por unidad indica la 'unidad' (huevo, cucharada...).")
+    base = None
     if not tiene100 and not tieneu:
         # Solo el nombre: se copia de la base de NutriAI
         base = _elegir_alimento(usuario_id, nombre)
@@ -309,6 +329,16 @@ def _preparar_despensa(usuario_id: int, item: dict) -> AlimentoPantryEntrada:
     datos.update({c: round(v or 0.0, 1) for c, v in zip(_CAMPOS_100G, por100)})
     if unidad:
         datos.update({c: (None if v is None else round(v, 1)) for c, v in zip(_CAMPOS_UNIDAD, poru)})
+    # Opcionales: grasas saturadas, azúcares y fibra (por 100 g y/o por unidad), o los de la base si los tiene
+    for e in _EXTRAS:
+        v100, vu = _numero(item, f"{e}_100g", 0, 1000), _numero(item, f"{e}_unidad", 0, 5000)
+        if base is not None and v100 is None and vu is None:
+            v100, vu = getattr(base, f"{e}_100g"), getattr(base, f"{e}_unidad")
+        if v100 is None and vu is not None and gramos_unidad:
+            v100 = vu * 100 / gramos_unidad
+        datos[f"{e}_100g"] = None if v100 is None else round(v100, 1)
+        if unidad:
+            datos[f"{e}_unidad"] = None if vu is None else round(vu, 1)
     return AlimentoPantryEntrada(**datos)
 
 
@@ -334,9 +364,11 @@ def guardar_en_despensa(usuario_id: int, args: dict) -> dict:
         g = pantry_service.agregar_alimento(a, usuario_id)
         datos = {"id": g.id, "nombre": g.nombre, "estado": "actualizado" if existia else "nuevo",
                  "por_100g": {c[:-5]: getattr(g, c) for c in _CAMPOS_100G}}
+        datos["por_100g"].update({e: getattr(g, f"{e}_100g") for e in _EXTRAS if getattr(g, f"{e}_100g") is not None})
         if g.unidad:
             datos["por_unidad"] = {"unidad": g.unidad, "gramos": g.gramos_unidad,
-                                   **{c[:-7]: getattr(g, c) for c in _CAMPOS_UNIDAD}}
+                                   **{c[:-7]: getattr(g, c) for c in _CAMPOS_UNIDAD},
+                                   **{e: getattr(g, f"{e}_unidad") for e in _EXTRAS if getattr(g, f"{e}_unidad") is not None}}
         guardados.append(datos)
     return {"guardados": guardados}
 
@@ -375,6 +407,9 @@ def eliminar_registro(usuario_id: int, args: dict) -> dict:
 
 _FECHA = {"type": "string", "description": "Día en formato YYYY-MM-DD. Por defecto, hoy."}
 _NUM = {"type": "number", "minimum": 0}
+_DESC_EXTRAS = {"saturadas": "grasas saturadas en g (parte de las grasas)",
+                "azucares": "azúcares en g (parte de los carbohidratos)", "fibra": "fibra en g"}
+_ESQUEMA_EXTRAS_100G = {f"{e}_100g": {**_NUM, "description": f"Opcional, por 100 g: {d}."} for e, d in _DESC_EXTRAS.items()}
 
 HERRAMIENTAS = {
     "registrar_alimentos": {
@@ -404,6 +439,8 @@ HERRAMIENTAS = {
                             "calorias_100g": _NUM, "proteinas_100g": _NUM, "carbohidratos_100g": _NUM, "grasas_100g": _NUM,
                             "calorias": {**_NUM, "description": "Macros totales de lo comido (en lugar de buscarlo)."},
                             "proteinas": _NUM, "carbohidratos": _NUM, "grasas": _NUM,
+                            **_ESQUEMA_EXTRAS_100G,
+                            **{e: {**_NUM, "description": f"Opcional, total de lo comido: {d}."} for e, d in _DESC_EXTRAS.items()},
                         },
                         "required": ["nombre"],
                     },
@@ -437,6 +474,8 @@ HERRAMIENTAS = {
                             "unidad": {"type": "string", "description": "Ración por unidad: huevo, cucharada, rebanada... Sin ella va por 100 g."},
                             "gramos_unidad": {"type": "number", "exclusiveMinimum": 0, "description": "Peso de una unidad, si se sabe."},
                             "calorias_unidad": _NUM, "proteinas_unidad": _NUM, "carbohidratos_unidad": _NUM, "grasas_unidad": _NUM,
+                            **_ESQUEMA_EXTRAS_100G,
+                            **{f"{e}_unidad": {**_NUM, "description": f"Opcional, por unidad: {d}."} for e, d in _DESC_EXTRAS.items()},
                         },
                         "required": ["nombre"],
                     },
