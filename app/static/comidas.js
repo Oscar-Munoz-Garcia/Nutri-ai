@@ -143,8 +143,9 @@
                  title="Editar" class="p-3 bg-canvas border border-panelBorder hover:border-matcha/60 rounded-xl flex justify-between items-center font-mono text-[11px] cursor-pointer transition">
                 <div class="min-w-0">
                     <span class="text-zinc-200 font-semibold block truncate" translate="no">${esc(r.nombre)}</span>
-                    ${cantidadRegistro(r) ? `<span class="text-zinc-400 text-[9px]" translate="no">${esc(cantidadRegistro(r))} · </span>` : ""}<span class="text-zinc-500 text-[9px]">${r.calorias} kcal · P: ${r.proteinas}g · C: ${r.carbohidratos}g · G: ${r.grasas}g</span>
+                    ${cantidadRegistro(r) ? `<span class="text-zinc-400 text-[9px]" translate="no">${esc(cantidadRegistro(r))} · </span>` : ""}<span class="text-zinc-500 text-[9px]">P: ${r.proteinas}g · C: ${r.carbohidratos}g · G: ${r.grasas}g</span>
                 </div>
+                <span class="ml-auto pl-3 mr-1 shrink-0 self-center text-[11px] font-semibold text-zinc-300 whitespace-nowrap" translate="no">(${Math.round(r.calorias || 0)} kcal)</span>
                 <button onclick="event.stopPropagation(); eliminarConsumoDiario(${r.id})" class="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition" title="Eliminar registro">
                     ${ico("papelera")}
                 </button>

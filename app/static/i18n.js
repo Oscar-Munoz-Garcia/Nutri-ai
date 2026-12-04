@@ -600,6 +600,7 @@
         [/^(.+) kcal · P: (.+)g · C: (.+)g · G: (.+)g$/, "$1 kcal · P: $2g · C: $3g · F: $4g"],
         [/^Te faltan (.+) kg por perder para llegar a (.+) kg\.$/, "$1 kg left to lose to reach $2 kg."],
         [/^Te faltan (.+) kg por ganar para llegar a (.+) kg\.$/, "$1 kg left to gain to reach $2 kg."],
+        [/^P: (.+)g · C: (.+)g · G: (.+)g$/, "P: $1g · C: $2g · F: $3g"],
         [/^Pasos \((.+)\/día\)$/, "Steps ($1/day)"],
         [/^Objetivo:$/, "Goal:"],
         [/^(.+) kcal\/100g · P:(.+)g C:(.+)g G:(.+)g$/, "$1 kcal/100g · P:$2g C:$3g F:$4g"],
