@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/static/icono/favicon-32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/icono/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-title" content="NutriAI">
-    <meta name="theme-color" content="#5E5E5E">
+    <meta name="theme-color" content="#141518">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -24,6 +24,7 @@
                 tema = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
             }
             document.documentElement.classList.toggle("dark", tema === "dark");
+            document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tema === "dark" ? "#141518" : "#EEF1E8");
         })();
     </script>
 
@@ -73,7 +74,8 @@
                         zinc: escalaZinc,
                         lime: { 400: tema('--c-accent') },
                         blue: { 400: tema('--c-carb') },
-                        rose: { 400: tema('--c-fat') }
+                        rose: { 400: tema('--c-fat') },
+                        amber: { 400: tema('--c-accent-2-text') }
                     },
                     textColor: {
                         matcha: tema('--c-accent-text')
@@ -93,67 +95,105 @@
     </script>
     <style>
         /* ===== TOKENS DE TEMA (reutilizables por cualquier sección) =====
-           Paleta: --color-1 / --color-2 / --color-3. Los tokens --c-* y --zinc-* son "R G B"
+           Paleta "lima" sacada del icono de la app (anillo de macros):
+           #A3E635 lima, #84CC16 lima medio, #65A30D lima oscuro, #D9F99D lima claro, #141518 fondo, #2A2D33 pista.
+           --color-1/2/3 son los tonos de la marca; los tokens --c-* y --zinc-* son "R G B"
            para poder usar opacidad en Tailwind (p. ej. bg-panel/80). */
         :root {
-            --color-1: #49C6D4;
-            --color-2: #4981D4;
-            --color-3: #5749D4;
-            --color-1-rgb: 73 198 212;
-            --color-2-rgb: 73 129 212;
-            --color-3-rgb: 87 73 212;
-            --gradient-accent: linear-gradient(135deg, var(--color-1), var(--color-2));
+            /* Modo claro: fondo marfil con un toque lima, tarjetas blancas, textos grafito */
+            --color-1: #84CC16;
+            --color-2: #65A30D;
+            --color-3: #3F6212;
+            --color-1-rgb: 132 204 22;
+            --color-2-rgb: 101 163 13;
+            --color-3-rgb: 63 98 18;
+            --gradient-accent: linear-gradient(135deg, #A3E635, #84CC16);
 
-            /* Modo claro */
-            --c-bg: 214 214 214;          /* #D6D6D6 */
-            --c-canvas: 221 221 221;
-            --c-panel: 232 232 232;
-            --c-border: 201 201 201;
-            --c-accent: 73 198 212;
-            --c-accent-text: 87 73 212;
-            --c-accent-soft: 205 230 234;
-            --c-accent-2-text: 47 100 179;
-            --c-carb: 47 100 179;
-            --c-fat: 194 65 107;
+            --c-bg: 238 241 232;          /* #EEF1E8 */
+            --c-canvas: 246 248 241;      /* #F6F8F1 */
+            --c-panel: 255 255 255;       /* #FFFFFF */
+            --c-border: 220 226 208;      /* #DCE2D0 */
+            --c-accent: 132 204 22;       /* #84CC16 */
+            --c-accent-text: 63 98 18;    /* #3F6212 (texto lima legible sobre blanco) */
+            --c-accent-soft: 236 252 203; /* #ECFCCB */
+            --c-accent-2-text: 180 83 9;  /* #B45309 ámbar: lo que falta, avisos */
+            --c-carb: 3 105 161;          /* #0369A1 */
+            --c-fat: 190 18 60;           /* #BE123C */
+            --c-kcal: 63 98 18;           /* #3F6212 barras de kcal (distintas de la proteína) */
 
-            --zinc-50: 18 18 20;
-            --zinc-100: 30 30 34;
-            --zinc-200: 42 42 47;
-            --zinc-300: 59 59 65;
-            --zinc-400: 85 85 92;
-            --zinc-500: 98 98 105;
-            --zinc-600: 133 133 139;
-            --zinc-700: 171 171 171;
-            --zinc-800: 196 196 196;
-            --zinc-900: 202 202 202;
-            --zinc-950: 208 208 208;
+            --zinc-50: 17 18 21;
+            --zinc-100: 24 26 30;         /* #181A1E texto principal */
+            --zinc-200: 38 41 46;
+            --zinc-300: 55 58 64;
+            --zinc-400: 82 86 94;         /* #52565E texto secundario */
+            --zinc-500: 102 107 115;      /* #666B73 */
+            --zinc-600: 140 145 152;
+            --zinc-700: 196 201 190;
+            --zinc-800: 214 220 205;
+            --zinc-900: 226 231 218;
+            --zinc-950: 236 240 230;
+
+            /* Calendario de constancia: de menos a más metas cumplidas */
+            --heat-0: rgba(82, 86, 94, 0.12);
+            --heat-1: #D9F99D;
+            --heat-2: #84CC16;
+            --heat-3: #4D7C0F;
+            --heat-2-ink: #141518;
+            --heat-3-ink: #FFFFFF;
+
+            /* Logo de la cabecera */
+            --logo-1: #65A30D;
+            --logo-2: #A3E635;
+            --logo-3: #3F6212;
+            --logo-centro: #181A1E;
 
             color-scheme: light;
         }
         .dark {
-            /* Modo oscuro: grises suaves, nunca negro */
-            --c-bg: 94 94 94;             /* #5E5E5E */
-            --c-canvas: 76 76 76;
-            --c-panel: 84 84 84;
-            --c-border: 106 106 106;
-            --c-accent: 73 198 212;
-            --c-accent-text: 166 238 245;
-            --c-accent-soft: 63 95 102;
-            --c-accent-2-text: 195 189 255;
-            --c-carb: 169 200 245;
-            --c-fat: 245 179 196;
+            /* Modo oscuro: grafito del icono (#141518 / #2A2D33) con lima brillante */
+            --color-1: #A3E635;
+            --color-2: #65A30D;
+            --color-3: #D9F99D;
+            --color-1-rgb: 163 230 53;
+            --color-2-rgb: 101 163 13;
+            --color-3-rgb: 217 249 157;
+            --gradient-accent: linear-gradient(135deg, #A3E635, #84CC16);
 
-            --zinc-50: 255 255 255;
-            --zinc-100: 250 250 250;
-            --zinc-200: 242 242 243;
-            --zinc-300: 230 230 232;
-            --zinc-400: 217 217 220;
-            --zinc-500: 202 202 206;
-            --zinc-600: 169 169 173;
-            --zinc-700: 124 124 124;
-            --zinc-800: 90 90 90;
-            --zinc-900: 70 70 70;
-            --zinc-950: 62 62 62;
+            --c-bg: 20 21 24;             /* #141518 */
+            --c-canvas: 23 24 28;         /* #17181C */
+            --c-panel: 31 33 38;          /* #1F2126 */
+            --c-border: 42 45 51;         /* #2A2D33 */
+            --c-accent: 163 230 53;       /* #A3E635 */
+            --c-accent-text: 163 230 53;  /* #A3E635 */
+            --c-accent-soft: 43 58 18;    /* #2B3A12 */
+            --c-accent-2-text: 252 211 77;/* #FCD34D ámbar */
+            --c-carb: 125 211 252;        /* #7DD3FC */
+            --c-fat: 253 164 175;         /* #FDA4AF */
+            --c-kcal: 101 163 13;         /* #65A30D */
+
+            --zinc-50: 250 250 250;
+            --zinc-100: 244 244 245;      /* #F4F4F5 texto principal */
+            --zinc-200: 228 229 231;
+            --zinc-300: 212 213 216;
+            --zinc-400: 166 169 175;      /* #A6A9AF texto secundario */
+            --zinc-500: 134 138 145;      /* #868A91 */
+            --zinc-600: 104 108 115;
+            --zinc-700: 70 74 81;
+            --zinc-800: 50 53 59;
+            --zinc-900: 36 38 43;
+            --zinc-950: 14 15 17;
+
+            --heat-0: rgba(166, 169, 175, 0.14);
+            --heat-1: #365314;
+            --heat-2: #65A30D;
+            --heat-3: #A3E635;
+            --heat-2-ink: #141518;
+            --heat-3-ink: #141518;
+
+            --logo-1: #A3E635;
+            --logo-2: #D9F99D;
+            --logo-3: #65A30D;
+            --logo-centro: #F4F4F5;
 
             color-scheme: dark;
         }
@@ -293,7 +333,15 @@
     <header class="sticky top-0 z-40 bg-canvas/90 backdrop-blur-md border-b border-panelBorder px-5 py-4">
         <div class="max-w-md mx-auto flex justify-between items-center">
             <div class="flex items-center gap-3">
-                <div class="w-2.5 h-2.5 bg-matcha rounded-full animate-pulse"></div>
+                <!-- Logo de la app (anillo de macros); los colores cambian con el modo claro/oscuro -->
+                <svg id="logo-cabecera" class="w-8 h-8 shrink-0" viewBox="0 0 512 512" role="img" aria-label="NutriAI">
+                    <g fill="none" stroke-width="64" stroke-linecap="round">
+                        <circle cx="256" cy="256" r="176" stroke="var(--logo-1)" stroke-dasharray="399.4 707" transform="rotate(-90 256 256)"/>
+                        <circle cx="256" cy="256" r="176" stroke="var(--logo-2)" stroke-dasharray="230.4 876" transform="rotate(74 256 256)"/>
+                        <circle cx="256" cy="256" r="176" stroke="var(--logo-3)" stroke-dasharray="162.8 943.6" transform="rotate(183 256 256)"/>
+                    </g>
+                    <circle cx="256" cy="256" r="40" fill="var(--logo-centro)"/>
+                </svg>
                 <div>
                     <h1 class="font-display font-bold text-base tracking-tight text-zinc-100 uppercase">
                         NUTRI<span class="text-matcha">.AI</span> <span class="font-mono text-[10px] text-zinc-500 font-normal">v1.2</span>
@@ -909,7 +957,7 @@
             const oscuro = tema === "dark";
             document.documentElement.classList.toggle("dark", oscuro);
             try { localStorage.setItem("nutri_theme", tema); } catch (e) {}
-            document.querySelector('meta[name="theme-color"]')?.setAttribute("content", oscuro ? "#5E5E5E" : "#D6D6D6");
+            document.querySelector('meta[name="theme-color"]')?.setAttribute("content", oscuro ? "#141518" : "#EEF1E8");
             // Aviso para que cualquier módulo (gráficas, etc.) repinte sus colores
             window.dispatchEvent(new CustomEvent("nutri:tema", { detail: { tema } }));
         }
@@ -1928,7 +1976,7 @@
 
         // Macro que se dibuja junto a las calorías en «Análisis de Tendencias & Macros»
         const MACROS_TENDENCIA = {
-            proteinas: { titulo: "Proteínas (g)", promedio: "Promedio Proteína", color: "--color-3" },
+            proteinas: { titulo: "Proteínas (g)", promedio: "Promedio Proteína", color: "--c-accent" },
             carbohidratos: { titulo: "Carbohidratos (g)", promedio: "Promedio Carbohidratos", color: "--c-carb" },
             grasas: { titulo: "Grasas (g)", promedio: "Promedio Grasas", color: "--c-fat" }
         };
@@ -1971,7 +2019,7 @@
                     data: {
                         labels: data.etiquetas,
                         datasets: [
-                            { label: t('Calorías (kcal)'), data: data.calorias, backgroundColor: colorTema('--color-1'), borderRadius: 8, borderSkipped: false },
+                            { label: t('Calorías (kcal)'), data: data.calorias, backgroundColor: colorTema('--c-kcal'), borderRadius: 8, borderSkipped: false },
                             { label: t(macro.titulo), data: data[macroTendencia], backgroundColor: colorTema(macro.color), borderRadius: 8, borderSkipped: false, yAxisID: 'g' }
                         ]
                     },
@@ -2003,7 +2051,7 @@
                         labels: ['Proteínas', 'Carbohidratos', 'Grasas'].map(t),
                         datasets: [{
                             data: [Math.round(protKcal), Math.round(carbsKcal), Math.round(grasasKcal)],
-                            backgroundColor: [colorTema('--color-1'), colorTema('--color-2'), colorTema('--color-3')],
+                            backgroundColor: [colorTema('--c-accent'), colorTema('--c-carb'), colorTema('--c-fat')],
                             borderWidth: 0,
                             borderRadius: 8,
                             spacing: 3
@@ -2072,7 +2120,7 @@
                 if (data.recta.length) {
                     datasets.push({
                         label: t('Tendencia'), data: data.recta,
-                        borderColor: colorGraficaPeso('--color-3', '#F59E0B'), borderDash: [4, 4], pointRadius: 0
+                        borderColor: colorGraficaPeso('--c-accent-2-text', '#F59E0B'), borderDash: [4, 4], pointRadius: 0
                     });
                 }
                 chartPesoInstance = new Chart(ctx, {
