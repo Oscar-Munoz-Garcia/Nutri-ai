@@ -8,10 +8,14 @@ COLUMNAS_NUEVAS = {
     "perfil": {"apellidos": "VARCHAR DEFAULT ''", "objetivo": "VARCHAR DEFAULT 'mantenimiento'", "registro_completo": "INTEGER DEFAULT 1",
                "dias_libres_semana": "INTEGER DEFAULT 1", "peso_objetivo_kg": "FLOAT", "pasos_diarios": "INTEGER"},
     "planes_nutricion": {"comidas": "TEXT", "modo": "VARCHAR", "pasos_diarios": "INTEGER"},
-    "registros_consumo": {"comida": "VARCHAR", "gramos": "FLOAT", "unidad": "VARCHAR", "cantidad": "FLOAT", "ingredientes": "TEXT"},
+    "registros_consumo": {"comida": "VARCHAR", "gramos": "FLOAT", "unidad": "VARCHAR", "cantidad": "FLOAT", "ingredientes": "TEXT",
+                          "saturadas": "FLOAT", "azucares": "FLOAT", "fibra": "FLOAT"},
     # Despensa con raciones por unidad (1 huevo, 1 cucharada...)
     "pantry": {"fecha_registro": "VARCHAR", "unidad": "VARCHAR", "gramos_unidad": "FLOAT", "calorias_unidad": "FLOAT",
-               "proteinas_unidad": "FLOAT", "carbohidratos_unidad": "FLOAT", "grasas_unidad": "FLOAT"},
+               "proteinas_unidad": "FLOAT", "carbohidratos_unidad": "FLOAT", "grasas_unidad": "FLOAT",
+               # Opcionales: grasas saturadas, azúcares y fibra
+               "saturadas_100g": "FLOAT", "azucares_100g": "FLOAT", "fibra_100g": "FLOAT",
+               "saturadas_unidad": "FLOAT", "azucares_unidad": "FLOAT", "fibra_unidad": "FLOAT"},
 }
 
 # Tablas cuyos datos pertenecen a un usuario concreto

@@ -81,6 +81,13 @@ class PantryDB(Base):
     proteinas_unidad = Column(Float, nullable=True)
     carbohidratos_unidad = Column(Float, nullable=True)
     grasas_unidad = Column(Float, nullable=True)
+    # Opcionales: grasas saturadas (parte de las grasas), azúcares y fibra (parte de los carbohidratos)
+    saturadas_100g = Column(Float, nullable=True)
+    azucares_100g = Column(Float, nullable=True)
+    fibra_100g = Column(Float, nullable=True)
+    saturadas_unidad = Column(Float, nullable=True)
+    azucares_unidad = Column(Float, nullable=True)
+    fibra_unidad = Column(Float, nullable=True)
 
 
 class RecetaDB(Base):
@@ -123,6 +130,10 @@ class RegistroConsumoDB(Base):
     cantidad = Column(Float, nullable=True)
     # Plato con ingredientes (JSON): se pueden cambiar o quitar solo en este registro
     ingredientes = Column(Text, nullable=True)
+    # Opcionales (de lo comido): grasas saturadas, azúcares y fibra
+    saturadas = Column(Float, nullable=True)
+    azucares = Column(Float, nullable=True)
+    fibra = Column(Float, nullable=True)
 
 class AmistadDB(Base):
     """Solicitud de amistad entre dos usuarios. estado: 'pendiente' o 'aceptada' (una rechazada se borra)."""

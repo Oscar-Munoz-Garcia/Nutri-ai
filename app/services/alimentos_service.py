@@ -203,7 +203,10 @@ def _de_despensa(p: PantryDB) -> AlimentoPor100g:
         calorias_unidad=(p.calorias_unidad or 0.0) if unidad else None,
         proteinas_unidad=(p.proteinas_unidad or 0.0) if unidad else None,
         carbohidratos_unidad=(p.carbohidratos_unidad or 0.0) if unidad else None,
-        grasas_unidad=(p.grasas_unidad or 0.0) if unidad else None)
+        grasas_unidad=(p.grasas_unidad or 0.0) if unidad else None,
+        saturadas_100g=p.saturadas_100g, azucares_100g=p.azucares_100g, fibra_100g=p.fibra_100g,
+        saturadas_unidad=p.saturadas_unidad if unidad else None, azucares_unidad=p.azucares_unidad if unidad else None,
+        fibra_unidad=p.fibra_unidad if unidad else None)
 
 
 def _de_base(fila) -> AlimentoPor100g:

@@ -25,3 +25,10 @@ class AlimentoPor100g(BaseModel):
     proteinas_unidad: Optional[float] = None
     carbohidratos_unidad: Optional[float] = None
     grasas_unidad: Optional[float] = None
+    # Opcionales: grasas saturadas, azúcares y fibra (null = no se sabe)
+    saturadas_100g: Optional[float] = None
+    azucares_100g: Optional[float] = None
+    fibra_100g: Optional[float] = None
+    saturadas_unidad: Optional[float] = None
+    azucares_unidad: Optional[float] = None
+    fibra_unidad: Optional[float] = None
