@@ -10,7 +10,8 @@ from typing import Any, Dict, List, Optional
 from app.db.session import SessionLocal
 from app.models.daily import RegistroConsumo
 from app.models.pantry import AlimentoPantryEntrada
-from app.services import alimentos_service, daily_service, pantry_service, plan_service
+from app.models.recipe import IngredienteReceta, RecetaCrear, sumar_ingredientes
+from app.services import alimentos_service, daily_service, pantry_service, plan_service, recipe_service
 from app.services.alimentos_service import _normalizar
 
 VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -24,7 +25,10 @@ INSTRUCCIONES = (
     "Si un alimento es ambiguo (p. ej. arroz cocido o crudo), la herramienta devuelve las opciones: "
     "elige la evidente o pregunta al usuario. Si no está en NutriAI, pasa sus valores por 100 g (con los gramos) "
     "o por unidad; lo que no estaba en su despensa se guarda ahí solo. Para guardar alimentos en la despensa "
-    "sin apuntar nada en el Diario, usa guardar_en_despensa. Usa resumen_dia para ver lo que lleva y lo que le falta."
+    "sin apuntar nada en el Diario, usa guardar_en_despensa. Usa resumen_dia para ver lo que lleva y lo que le falta. "
+    "Sus platos (recetas, por ración) se ven con ver_platos, se crean con crear_plato (con sus ingredientes y cantidades, "
+    "o con sus macros a mano; p. ej. cuando diseñéis un plato juntos y quiera guardarlo con un nombre) y se cambian con "
+    "editar_plato (nombre, ingredientes, cantidades). Guardar un plato no lo apunta en el Diario."
 )
 
 
@@ -405,11 +409,314 @@ def eliminar_registro(usuario_id: int, args: dict) -> dict:
     return {"eliminado": registro_id}
 
 
+# ---------- platos ----------
+_MACROS = ("calorias", "proteinas", "carbohidratos", "grasas")
+_KCAL_G = {"proteinas": 4, "carbohidratos": 4, "grasas": 9}
+
+
+def _plato(r) -> dict:
+    """Un plato (por ración) como lo ve Claude."""
+    datos = {"id": r.id, "nombre": r.nombre,
+             "por_racion": {"calorias": _r1(r.calorias_totales), "proteinas": _r1(r.proteinas_totales),
+                            "carbohidratos": _r1(r.carbohidratos_totales), "grasas": _r1(r.grasas_totales)},
+             "con_ingredientes": bool(sumar_ingredientes(r.ingredientes))}
+    if r.ingredientes:
+        datos["ingredientes"] = [{k: v for k, v in {
+            "nombre": i.nombre, "gramos": _r1(i.cantidad_gramos) or None, "unidad": i.unidad, "unidades": i.cantidad,
+            **{c: _r1(getattr(i, c)) for c in _MACROS}}.items() if v is not None} for i in r.ingredientes]
+    if r.descripcion:
+        datos["descripcion"] = r.descripcion
+    if r.pasos:
+        datos["pasos"] = r.pasos
+    return datos
+
+
+def _texto_lista(valor, campo: str, maximo: int = 40) -> Optional[List[str]]:
+    if valor is None:
+        return None
+    if isinstance(valor, str):
+        valor = [p for p in valor.split("\n")]
+    if not isinstance(valor, list):
+        raise ErrorHerramienta(f"'{campo}' debe ser una lista de textos.")
+    return [str(p).strip()[:500] for p in valor if str(p).strip()][:maximo]
+
+
+def _buscar_plato(usuario_id: int, ref) -> Any:
+    """Un plato del usuario por su id o su nombre (exacto o parte única de él)."""
+    texto = str(ref or "").strip()
+    if not texto:
+        raise ErrorHerramienta("Indica el plato con 'plato' (su nombre o su id, de ver_platos).")
+    platos = recipe_service.obtener_todas_las_recetas(usuario_id)
+    for p in platos:
+        if str(p.id) == texto:
+            return p
+    buscado = _normalizar(texto)
+    exactos = [p for p in platos if _normalizar(p.nombre) == buscado]
+    if exactos:
+        return exactos[0]
+    parecidos = [p for p in platos if alimentos_service._coincide(texto, p.nombre)]
+    if len(parecidos) == 1:
+        return parecidos[0]
+    if parecidos:
+        raise ErrorHerramienta(f"'{texto}' puede ser varios platos: {', '.join(p.nombre for p in parecidos[:8])}. Usa el nombre exacto.")
+    raise ErrorHerramienta(f"No tienes ningún plato llamado '{texto}'. Usa ver_platos para ver los que hay.")
+
+
+def _nombre_libre(usuario_id: int, nombre: str, salvo_id: Optional[str] = None) -> str:
+    nombre = str(nombre or "").strip()[:120]
+    if not nombre:
+        raise ErrorHerramienta("El plato necesita un 'nombre'.")
+    repetido = next((p for p in recipe_service.obtener_todas_las_recetas(usuario_id)
+                     if _normalizar(p.nombre) == _normalizar(nombre) and str(p.id) != str(salvo_id)), None)
+    if repetido:
+        raise ErrorHerramienta(f"Ya tienes un plato llamado '{repetido.nombre}' (id {repetido.id}). "
+                               "Para cambiarlo usa editar_plato; si es otro, ponle otro nombre.")
+    return nombre
+
+
+def _macros_manuales(datos: dict) -> Optional[dict]:
+    """Macros por ración puestos a mano: con tres de los cuatro se calcula el que falta (kcal = 4·P + 4·C + 9·G)."""
+    if not isinstance(datos, dict):
+        raise ErrorHerramienta("'macros' debe ser un objeto con calorias, proteinas, carbohidratos y grasas.")
+    m = {c: _numero(datos, c, 0, 20000) for c in _MACROS}
+    faltan = [c for c, v in m.items() if v is None]
+    if len(faltan) > 1:
+        raise ErrorHerramienta("En 'macros' hacen falta al menos tres de los cuatro valores (calorias, proteinas, carbohidratos, grasas).")
+    if faltan == ["calorias"]:
+        m["calorias"] = sum(m[c] * k for c, k in _KCAL_G.items())
+    elif faltan:
+        c = faltan[0]
+        resto = m["calorias"] - sum(m[x] * k for x, k in _KCAL_G.items() if x != c)
+        m[c] = max(0.0, resto / _KCAL_G[c])
+    return {c: round(v, 1) for c, v in m.items()}
+
+
+def _preparar_ingredientes(usuario_id: int, items, raciones: float = 1.0) -> tuple:
+    """Ingredientes de una ración del plato y los alimentos que hay que guardar en la despensa.
+    Cada ingrediente se resuelve como en registrar_alimentos (despensa, platos, base o valores propios)."""
+    if not isinstance(items, list):
+        raise ErrorHerramienta("'ingredientes' debe ser una lista.")
+    if len(items) > 60:
+        raise ErrorHerramienta("Como mucho 60 ingredientes por plato.")
+    ingredientes, para_despensa, errores = [], [], []
+    for item in items:
+        try:
+            if not isinstance(item, dict):
+                raise ErrorHerramienta("Cada ingrediente debe ser un objeto.")
+            r = _preparar(usuario_id, item, None)
+        except ErrorHerramienta as exc:
+            errores.append(str(exc))
+            continue
+        if r.origen != "receta":
+            para_despensa.append(r)
+        ingredientes.append(IngredienteReceta(
+            nombre=r.nombre, cantidad_gramos=round((r.gramos or 0) / raciones, 1), unidad=r.unidad,
+            cantidad=round(r.cantidad / raciones, 2) if r.unidad and r.cantidad else None,
+            **{c: round(getattr(r, c) / raciones, 1) for c in _MACROS}))
+    if errores:
+        raise ErrorHerramienta("No se ha guardado nada. " + " ".join(errores))
+    return ingredientes, para_despensa
+
+
+def _guardar_en_despensa_nuevos(usuario_id: int, registros) -> List[str]:
+    guardados = []
+    for r in registros:
+        if not pantry_service.esta_en_despensa(usuario_id, r.nombre) and \
+                pantry_service.recordar_desde_registro(r, usuario_id, solo_nuevos=True):
+            guardados.append(r.nombre)
+    return guardados
+
+
+def _raciones(args: dict) -> float:
+    return _numero(args, "raciones", 0.1, 100) or 1.0
+
+
+def _datos_plato(nombre: str, ingredientes, macros: Optional[dict], base=None, args: Optional[dict] = None) -> RecetaCrear:
+    args = args or {}
+    totales = sumar_ingredientes(ingredientes) if ingredientes else None
+    if totales is None:
+        totales = macros or (None if base is None else {"calorias": base.calorias_totales, "proteinas": base.proteinas_totales,
+                                                         "carbohidratos": base.carbohidratos_totales, "grasas": base.grasas_totales})
+    if totales is None:
+        raise ErrorHerramienta("El plato necesita 'ingredientes' (con sus cantidades) o sus 'macros' por ración.")
+    descripcion = args.get("descripcion")
+    pasos = _texto_lista(args.get("pasos"), "pasos")
+    return RecetaCrear(
+        nombre=nombre,
+        descripcion=(str(descripcion).strip()[:2000] if descripcion is not None else (base.descripcion if base else "")),
+        calorias_totales=totales["calorias"], proteinas_totales=totales["proteinas"],
+        carbohidratos_totales=totales["carbohidratos"], grasas_totales=totales["grasas"],
+        tiempo_preparacion_min=base.tiempo_preparacion_min if base else 15,
+        utensilios_necesarios=base.utensilios_necesarios if base else ["Sartén"],
+        ingredientes=ingredientes or [],
+        pasos=pasos if pasos is not None else (base.pasos if base else []),
+    )
+
+
+def ver_platos(usuario_id: int, args: dict) -> dict:
+    texto = str(args.get("texto") or "").strip()
+    platos = recipe_service.obtener_todas_las_recetas(usuario_id)
+    if texto:
+        platos = [p for p in platos if alimentos_service._coincide(texto, p.nombre)]
+    return {"platos": [_plato(p) for p in platos],
+            "nota": "Macros por ración. Para apuntar uno en el Diario usa registrar_alimentos con su nombre (y 'raciones')."}
+
+
+def crear_plato(usuario_id: int, args: dict) -> dict:
+    nombre = _nombre_libre(usuario_id, args.get("nombre"))
+    raciones = _raciones(args)
+    ingredientes, para_despensa = [], []
+    if args.get("ingredientes"):
+        ingredientes, para_despensa = _preparar_ingredientes(usuario_id, args["ingredientes"], raciones)
+    macros = None
+    if args.get("macros") is not None:
+        if ingredientes:
+            raise ErrorHerramienta("Usa 'ingredientes' o 'macros', no los dos: con ingredientes los macros se suman solos.")
+        macros = _macros_manuales(args["macros"])
+    datos = _datos_plato(nombre, ingredientes, macros, args=args)
+    plato = recipe_service.crear_nueva_receta(datos, usuario_id)
+    guardados = _guardar_en_despensa_nuevos(usuario_id, para_despensa)
+    respuesta = {"creado": _plato(plato)}
+    if guardados:
+        respuesta["guardados_en_despensa"] = guardados
+    return respuesta
+
+
+def _indice_ingrediente(ingredientes, nombre) -> int:
+    buscado = _normalizar(str(nombre or ""))
+    if not buscado:
+        raise ErrorHerramienta("Cada ingrediente a cambiar o quitar necesita su 'nombre'.")
+    for n, i in enumerate(ingredientes):
+        if _normalizar(i.nombre) == buscado:
+            return n
+    parecidos = [n for n, i in enumerate(ingredientes) if alimentos_service._coincide(str(nombre), i.nombre)]
+    if len(parecidos) == 1:
+        return parecidos[0]
+    nombres = ", ".join(i.nombre for i in ingredientes) or "ninguno"
+    raise ErrorHerramienta(f"El plato no tiene el ingrediente '{nombre}'. Tiene: {nombres}.")
+
+
+def _nueva_cantidad(i, item: dict):
+    """El mismo ingrediente con otra cantidad (sus macros cambian en proporción)."""
+    gramos = _numero(item, "gramos", 0.1, 9999)
+    unidades = _numero(item, "unidades", 0.05, 500)
+    if unidades is not None and i.unidad and i.cantidad:
+        f = unidades / i.cantidad
+    elif gramos is not None and i.cantidad_gramos:
+        f = gramos / i.cantidad_gramos
+    elif gramos is None and unidades is None:
+        raise ErrorHerramienta(f"'{i.nombre}': indica sus nuevos 'gramos' (o 'unidades').")
+    else:
+        como = f"por unidades ({i.unidad}): usa 'unidades'" if i.unidad else "por gramos: usa 'gramos'"
+        raise ErrorHerramienta(f"'{i.nombre}' va {como}.")
+    nuevo = _escalar_ingrediente(i, f)
+    if gramos is not None and not i.unidad:
+        nuevo = nuevo.model_copy(update={"cantidad_gramos": round(gramos, 1)})
+    return nuevo
+
+
+def editar_plato(usuario_id: int, args: dict) -> dict:
+    plato = _buscar_plato(usuario_id, args.get("plato"))
+    nombre = plato.nombre
+    if args.get("nuevo_nombre"):
+        nombre = _nombre_libre(usuario_id, args["nuevo_nombre"], salvo_id=plato.id)
+    raciones = _raciones(args)
+    ingredientes = list(plato.ingredientes or [])
+    para_despensa, macros = [], None
+
+    if args.get("macros") is not None:
+        if any(args.get(k) for k in ("ingredientes", "anadir", "cambiar", "quitar")):
+            raise ErrorHerramienta("Con 'macros' el plato pasa a macros a mano: no cambies ingredientes en la misma llamada.")
+        macros, ingredientes = _macros_manuales(args["macros"]), []
+    elif args.get("ingredientes") is not None:
+        if any(args.get(k) for k in ("anadir", "cambiar", "quitar")):
+            raise ErrorHerramienta("'ingredientes' sustituye la lista entera: no uses también anadir, cambiar o quitar.")
+        ingredientes, para_despensa = _preparar_ingredientes(usuario_id, args["ingredientes"], raciones)
+        if not ingredientes:
+            raise ErrorHerramienta("'ingredientes' no puede estar vacía: para ponerle macros a mano usa 'macros'.")
+    else:
+        errores = []
+        for item in (args.get("quitar") or []):
+            try:
+                nombre_i = item.get("nombre") if isinstance(item, dict) else item
+                ingredientes.pop(_indice_ingrediente(ingredientes, nombre_i))
+            except ErrorHerramienta as exc:
+                errores.append(str(exc))
+        for item in (args.get("cambiar") or []):
+            try:
+                if not isinstance(item, dict):
+                    raise ErrorHerramienta("Cada ingrediente a cambiar debe ser un objeto con 'nombre' y 'gramos' o 'unidades'.")
+                n = _indice_ingrediente(ingredientes, item.get("nombre"))
+                ingredientes[n] = _nueva_cantidad(ingredientes[n], item)
+            except ErrorHerramienta as exc:
+                errores.append(str(exc))
+        if args.get("anadir"):
+            try:
+                nuevos, para_despensa = _preparar_ingredientes(usuario_id, args["anadir"], raciones)
+                for i in nuevos:
+                    try:
+                        # Si ya estaba, se sustituye por el nuevo
+                        ingredientes[_indice_ingrediente(ingredientes, i.nombre)] = i
+                    except ErrorHerramienta:
+                        ingredientes.append(i)
+            except ErrorHerramienta as exc:
+                errores.append(str(exc).replace("No se ha guardado nada. ", ""))
+        if errores:
+            raise ErrorHerramienta("No se ha cambiado nada. " + " ".join(errores))
+        if (args.get("quitar") or args.get("cambiar") or args.get("anadir")) and ingredientes \
+                and not sumar_ingredientes(ingredientes):
+            raise ErrorHerramienta("Este plato tiene ingredientes sin macros (de una versión antigua): "
+                                   "pásale la lista entera con 'ingredientes' o sus 'macros'.")
+        if not ingredientes and plato.ingredientes and args.get("quitar"):
+            raise ErrorHerramienta("No se puede quitar todos los ingredientes: pon sus 'macros' a mano o borra el plato.")
+
+    # Sin ingredientes con macros (solo cambia el nombre, la descripción...) conserva los macros que tenía
+    datos = _datos_plato(nombre, ingredientes, macros, base=plato, args=args)
+    actualizado = recipe_service.actualizar_receta(plato.id, datos, usuario_id)
+    guardados = _guardar_en_despensa_nuevos(usuario_id, para_despensa)
+    respuesta = {"actualizado": _plato(actualizado),
+                 "nota": "Lo que ya estaba apuntado en el Diario con este plato no cambia."}
+    if guardados:
+        respuesta["guardados_en_despensa"] = guardados
+    return respuesta
+
+
+def eliminar_plato(usuario_id: int, args: dict) -> dict:
+    plato = _buscar_plato(usuario_id, args.get("plato"))
+    recipe_service.eliminar_receta(plato.id, usuario_id)
+    return {"eliminado": {"id": plato.id, "nombre": plato.nombre},
+            "nota": "Lo que ya estaba apuntado en el Diario con este plato no cambia."}
+
+
 _FECHA = {"type": "string", "description": "Día en formato YYYY-MM-DD. Por defecto, hoy."}
 _NUM = {"type": "number", "minimum": 0}
 _DESC_EXTRAS = {"saturadas": "grasas saturadas en g (parte de las grasas)",
                 "azucares": "azúcares en g (parte de los carbohidratos)", "fibra": "fibra en g"}
 _ESQUEMA_EXTRAS_100G = {f"{e}_100g": {**_NUM, "description": f"Opcional, por 100 g: {d}."} for e, d in _DESC_EXTRAS.items()}
+
+_ESQUEMA_INGREDIENTE = {
+    "type": "object",
+    "properties": {
+        "nombre": {"type": "string", "description": "Ingrediente, p. ej. 'Ñoquis de patata', 'Pechuga de pollo', 'Tomate triturado'."},
+        "gramos": {"type": "number", "exclusiveMinimum": 0, "description": "Gramos del ingrediente (obligatorio salvo si va por unidades o con macros totales)."},
+        "unidades": {"type": "number", "exclusiveMinimum": 0, "description": "Ingredientes por unidad (huevo, cucharada...): cuántas."},
+        "unidad": {"type": "string", "description": "Con macros totales y 'unidades': nombre de la unidad para guardarlo por unidad en la despensa."},
+        "calorias_100g": _NUM, "proteinas_100g": _NUM, "carbohidratos_100g": _NUM, "grasas_100g": _NUM,
+        "calorias": {**_NUM, "description": "Macros totales de esta cantidad (en lugar de buscarlo)."},
+        "proteinas": _NUM, "carbohidratos": _NUM, "grasas": _NUM,
+        **_ESQUEMA_EXTRAS_100G,
+    },
+    "required": ["nombre"],
+}
+_ESQUEMA_MACROS = {
+    "type": "object",
+    "description": "Macros de una ración puestos a mano (sin ingredientes). Con tres de los cuatro se calcula el que falta.",
+    "properties": {"calorias": _NUM, "proteinas": _NUM, "carbohidratos": _NUM, "grasas": _NUM},
+}
+_ESQUEMA_RACIONES = {"type": "number", "exclusiveMinimum": 0,
+                     "description": "Raciones que salen con las cantidades de los ingredientes dados (por defecto 1); el plato se guarda por ración."}
+_ESQUEMA_PLATO_REF = {"type": "string", "description": "Nombre del plato (o su id, de ver_platos)."}
+_ESQUEMA_PASOS = {"type": "array", "items": {"type": "string"}, "description": "Pasos de elaboración (opcional)."}
 
 HERRAMIENTAS = {
     "registrar_alimentos": {
@@ -504,6 +811,76 @@ HERRAMIENTAS = {
         "titulo": "Borrar un registro del Diario",
         "descripcion": "Borra un alimento apuntado en el Diario, por su id (sale en resumen_dia y en registrar_alimentos). Úsalo para corregir errores.",
         "esquema": {"type": "object", "properties": {"registro_id": {"type": "integer"}}, "required": ["registro_id"]},
+        "anotaciones": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
+    },
+    "ver_platos": {
+        "funcion": ver_platos,
+        "titulo": "Ver los platos",
+        "descripcion": "Lista los platos (recetas) del usuario con sus macros por ración y sus ingredientes con cantidades. Con texto, solo los que coinciden.",
+        "esquema": {"type": "object", "properties": {"texto": {"type": "string", "description": "Palabras del nombre del plato (opcional)."}}},
+        "anotaciones": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    "crear_plato": {
+        "funcion": crear_plato,
+        "titulo": "Crear un plato",
+        "descripcion": (
+            "Guarda un plato nuevo en la pestaña Platos de NutriAI (no apunta nada en el Diario). Dos formas: "
+            "con 'ingredientes' (nombre y gramos o unidades de cada uno; los macros salen de su despensa, sus platos "
+            "o la base de NutriAI, o pasa sus valores por 100 g si no están; los que no estaban se guardan en su despensa) "
+            "y el plato suma sus macros; o con 'macros' por ración a mano. Si las cantidades son para varias raciones, "
+            "indica 'raciones'. Si ya hay un plato con ese nombre da error: usa editar_plato."
+        ),
+        "esquema": {
+            "type": "object",
+            "properties": {
+                "nombre": {"type": "string", "description": "Nombre del plato, p. ej. 'Ñoquis con pollo y tomate'."},
+                "ingredientes": {"type": "array", "minItems": 1, "maxItems": 60, "items": _ESQUEMA_INGREDIENTE},
+                "raciones": _ESQUEMA_RACIONES,
+                "macros": _ESQUEMA_MACROS,
+                "descripcion": {"type": "string"},
+                "pasos": _ESQUEMA_PASOS,
+            },
+            "required": ["nombre"],
+        },
+        "anotaciones": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+    },
+    "editar_plato": {
+        "funcion": editar_plato,
+        "titulo": "Editar un plato",
+        "descripcion": (
+            "Cambia un plato guardado: nombre ('nuevo_nombre'), ingredientes, macros, descripción o pasos. Para los "
+            "ingredientes: 'anadir' (nuevos, como en crear_plato; si ya estaba se sustituye), 'cambiar' (cantidad de uno "
+            "que ya tiene: nombre + gramos o unidades, sus macros cambian en proporción), 'quitar' (nombres), o "
+            "'ingredientes' para sustituir la lista entera. 'macros' lo pasa a macros a mano. Lo que no indiques no cambia, "
+            "y lo ya apuntado en el Diario tampoco. Si algo falla no se cambia nada."
+        ),
+        "esquema": {
+            "type": "object",
+            "properties": {
+                "plato": _ESQUEMA_PLATO_REF,
+                "nuevo_nombre": {"type": "string"},
+                "anadir": {"type": "array", "items": _ESQUEMA_INGREDIENTE, "description": "Ingredientes que se añaden."},
+                "cambiar": {"type": "array", "items": {"type": "object", "properties": {
+                    "nombre": {"type": "string"}, "gramos": {"type": "number", "exclusiveMinimum": 0},
+                    "unidades": {"type": "number", "exclusiveMinimum": 0}}, "required": ["nombre"]},
+                    "description": "Nueva cantidad de ingredientes que ya tiene."},
+                "quitar": {"type": "array", "items": {"type": "string"}, "description": "Nombres de ingredientes que se quitan."},
+                "ingredientes": {"type": "array", "minItems": 1, "maxItems": 60, "items": _ESQUEMA_INGREDIENTE,
+                                 "description": "Lista entera nueva de ingredientes (sustituye a la que tiene)."},
+                "raciones": {**_ESQUEMA_RACIONES, "description": "Raciones que salen con las cantidades de 'ingredientes' o 'anadir' (por defecto 1)."},
+                "macros": _ESQUEMA_MACROS,
+                "descripcion": {"type": "string"},
+                "pasos": _ESQUEMA_PASOS,
+            },
+            "required": ["plato"],
+        },
+        "anotaciones": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
+    },
+    "eliminar_plato": {
+        "funcion": eliminar_plato,
+        "titulo": "Borrar un plato",
+        "descripcion": "Borra un plato guardado (pide confirmación al usuario antes). Lo ya apuntado en el Diario no cambia.",
+        "esquema": {"type": "object", "properties": {"plato": _ESQUEMA_PLATO_REF}, "required": ["plato"]},
         "anotaciones": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
     },
 }
