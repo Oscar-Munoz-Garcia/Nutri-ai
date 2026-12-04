@@ -135,6 +135,18 @@ def actualizar_registro_consumo(registro_id: int, datos: RegistroConsumo, usuari
         db.close()
 
 
+def obtener_registro_consumo(registro_id: int, usuario_id: int):
+    """Un alimento apuntado del usuario y su fecha (None si no es suyo o no existe)."""
+    db = SessionLocal()
+    try:
+        r = db.query(RegistroConsumoDB).filter(
+            RegistroConsumoDB.id == registro_id, RegistroConsumoDB.usuario_id == usuario_id
+        ).first()
+        return (_a_registro(r), r.fecha) if r else None
+    finally:
+        db.close()
+
+
 def _leer_ingredientes(valor: Optional[str]):
     try:
         lista = json.loads(valor) if valor else None

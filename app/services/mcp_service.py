@@ -25,7 +25,9 @@ INSTRUCCIONES = (
     "Si un alimento es ambiguo (p. ej. arroz cocido o crudo), la herramienta devuelve las opciones: "
     "elige la evidente o pregunta al usuario. Si no está en NutriAI, pasa sus valores por 100 g (con los gramos) "
     "o por unidad; lo que no estaba en su despensa se guarda ahí solo. Para guardar alimentos en la despensa "
-    "sin apuntar nada en el Diario, usa guardar_en_despensa. Usa resumen_dia para ver lo que lleva y lo que le falta. "
+    "sin apuntar nada en el Diario, usa guardar_en_despensa. Para cambiar la cantidad de algo ya apuntado (p. ej. 'añade 1 g más de miel' "
+    "o 'eran 150 g, no 200') o moverlo a otra comida, usa editar_registro con su id de resumen_dia: no apuntes una línea aparte "
+    "ni lo borres para apuntarlo de nuevo. Usa resumen_dia para ver lo que lleva y lo que le falta. "
     "Sus platos (recetas, por ración) se ven con ver_platos, se crean con crear_plato (con sus ingredientes y cantidades, "
     "o con sus macros a mano; p. ej. cuando diseñéis un plato juntos y quiera guardarlo con un nombre) y se cambian con "
     "editar_plato (nombre, ingredientes, cantidades). Guardar un plato no lo apunta en el Diario."
@@ -409,6 +411,80 @@ def eliminar_registro(usuario_id: int, args: dict) -> dict:
     return {"eliminado": registro_id}
 
 
+def _id_registro(args: dict) -> int:
+    try:
+        return int(args.get("registro_id"))
+    except (TypeError, ValueError):
+        raise ErrorHerramienta("'registro_id' debe ser el número (id) del registro, de resumen_dia.")
+
+
+def _factor_cantidad(r: RegistroConsumo, args: dict) -> float:
+    """Cuántas veces la cantidad apuntada es la nueva (13 g de miel que eran 12 g: 13/12)."""
+    gramos = _numero(args, "gramos", 0.1, 9999)
+    unidades = _numero(args, "unidades", 0.05, 500)
+    sumar_g = _numero(args, "sumar_gramos", -9999, 9999)
+    sumar_u = _numero(args, "sumar_unidades", -500, 500)
+    multiplicar = _numero(args, "multiplicar", 0.01, 100)
+    pedidos = [v for v in (gramos, unidades, sumar_g, sumar_u, multiplicar) if v is not None]
+    if len(pedidos) > 1:
+        raise ErrorHerramienta("Indica solo una forma de cambiar la cantidad: gramos, unidades, sumar_gramos, sumar_unidades o multiplicar.")
+    if not pedidos:
+        return 1.0
+    if multiplicar is not None:
+        return multiplicar
+    if sumar_g is not None or gramos is not None:
+        if not r.gramos:
+            if r.unidad and r.cantidad:
+                raise ErrorHerramienta(f"'{r.nombre}' va por unidades ({r.cantidad:g} {r.unidad}) y no se sabe su peso: usa 'unidades' o 'sumar_unidades'.")
+            raise ErrorHerramienta(f"'{r.nombre}' se apuntó sin gramos: usa 'multiplicar' (p. ej. 1.5 para la mitad más).")
+        nuevo = r.gramos + sumar_g if sumar_g is not None else gramos
+        if nuevo < 0.1:
+            raise ErrorHerramienta(f"Quedarían {nuevo:g} g de '{r.nombre}'. Para quitarlo entero usa eliminar_registro.")
+        return nuevo / r.gramos
+    if not (r.unidad and r.cantidad):
+        raise ErrorHerramienta(f"'{r.nombre}' no va por unidades: usa 'gramos' o 'sumar_gramos'.")
+    nuevo = r.cantidad + sumar_u if sumar_u is not None else unidades
+    if nuevo < 0.05:
+        raise ErrorHerramienta(f"Quedarían {nuevo:g} {r.unidad} de '{r.nombre}'. Para quitarlo entero usa eliminar_registro.")
+    return nuevo / r.cantidad
+
+
+def _escalar_ingrediente_registro(i, f: float):
+    """Como _escalar_ingrediente, pero respetando los ingredientes sin macros (apuntados a mano en la app)."""
+    return i.model_copy(update={
+        "cantidad_gramos": round((i.cantidad_gramos or 0) * f, 1),
+        "cantidad": round(i.cantidad * f, 2) if i.cantidad else None,
+        **{c: round(getattr(i, c) * f, 1) for c in _MACROS if getattr(i, c) is not None}})
+
+
+def editar_registro(usuario_id: int, args: dict) -> dict:
+    registro_id = _id_registro(args)
+    encontrado = daily_service.obtener_registro_consumo(registro_id, usuario_id)
+    if not encontrado:
+        raise ErrorHerramienta(f"No hay ningún registro tuyo con id {registro_id}.")
+    r, fecha = encontrado
+    f = _factor_cantidad(r, args)
+    comida = r.comida
+    if args.get("comida") is not None and str(args.get("comida")).strip():
+        comida = _comida_del_plan(args.get("comida"), _comidas_del_dia(usuario_id, fecha))
+    if f == 1.0 and comida == r.comida:
+        raise ErrorHerramienta("No hay nada que cambiar: indica la nueva cantidad (gramos, unidades, sumar_gramos, "
+                               "sumar_unidades o multiplicar) o la 'comida' a la que moverlo.")
+    antes = _registro(r)
+    # Todo cambia en proporción: macros, opcionales (saturadas, azúcares, fibra) e ingredientes del plato
+    datos = r.model_copy(update={
+        "comida": comida,
+        "gramos": round(r.gramos * f, 1) if r.gramos else None,
+        "cantidad": round(r.cantidad * f, 2) if r.unidad and r.cantidad else None,
+        **{c: round(getattr(r, c) * f, 1) for c in _MACROS},
+        **{e: round(getattr(r, e) * f, 1) for e in _EXTRAS if getattr(r, e) is not None},
+        "ingredientes": [_escalar_ingrediente_registro(i, f) for i in r.ingredientes] if r.ingredientes and f != 1.0 else r.ingredientes,
+    })
+    actualizado = daily_service.actualizar_registro_consumo(registro_id, datos, usuario_id)
+    resumen = daily_service.obtener_resumen_diario(usuario_id, fecha=fecha)
+    return {"fecha": fecha, "antes": antes, "ahora": _registro(actualizado), "dia": _totales(resumen)}
+
+
 # ---------- platos ----------
 _MACROS = ("calorias", "proteinas", "carbohidratos", "grasas")
 _KCAL_G = {"proteinas": 4, "carbohidratos": 4, "grasas": 9}
@@ -727,7 +803,9 @@ HERRAMIENTAS = {
             "y los gramos (o las unidades si va por unidades, p. ej. 2 huevos): los macros salen de su despensa, "
             "de sus recetas (por raciones) o de la base de NutriAI. Si el alimento no está, pasa sus valores por "
             "100 g (con los gramos) o por unidad; si no estaba en su despensa, se guarda ahí para la próxima vez. "
-            "Si algo falla (alimento ambiguo, comida que no es de ese día...) no se apunta nada y el error explica qué corregir."
+            "Si algo falla (alimento ambiguo, comida que no es de ese día...) no se apunta nada y el error explica qué corregir. "
+            "Si el usuario pide más (o menos) de algo que ya está apuntado ese día en esa comida (\"añade 1 g más de miel\"), "
+            "no lo apuntes otra vez: usa editar_registro para cambiar la cantidad de esa línea."
         ),
         "esquema": {
             "type": "object",
@@ -809,9 +887,35 @@ HERRAMIENTAS = {
     "eliminar_registro": {
         "funcion": eliminar_registro,
         "titulo": "Borrar un registro del Diario",
-        "descripcion": "Borra un alimento apuntado en el Diario, por su id (sale en resumen_dia y en registrar_alimentos). Úsalo para corregir errores.",
+        "descripcion": "Borra un alimento apuntado en el Diario, por su id (sale en resumen_dia y en registrar_alimentos). Úsalo para quitar algo apuntado por error; para cambiar su cantidad o su comida usa editar_registro.",
         "esquema": {"type": "object", "properties": {"registro_id": {"type": "integer"}}, "required": ["registro_id"]},
         "anotaciones": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
+    },
+    "editar_registro": {
+        "funcion": editar_registro,
+        "titulo": "Cambiar la cantidad de algo apuntado",
+        "descripcion": (
+            "Cambia un alimento ya apuntado en el Diario, por su id (sale en resumen_dia y en registrar_alimentos): "
+            "su cantidad y/o la comida en la que está. Úsalo siempre que el usuario pida más o menos de algo que ya "
+            "tiene apuntado (\"añade 1 g más de miel\": sumar_gramos 1; \"eran 150 g\": gramos 150; \"un huevo más\": "
+            "sumar_unidades 1) en vez de apuntar una línea aparte. Calorías, macros, saturadas, azúcares, fibra e "
+            "ingredientes del plato cambian en proporción. 'comida' lo mueve a otra comida de ese día. "
+            "Para quitarlo entero usa eliminar_registro."
+        ),
+        "esquema": {
+            "type": "object",
+            "properties": {
+                "registro_id": {"type": "integer", "description": "Id del registro (de resumen_dia)."},
+                "gramos": {"type": "number", "exclusiveMinimum": 0, "description": "Nueva cantidad total en gramos."},
+                "sumar_gramos": {"type": "number", "description": "Gramos que se suman a lo apuntado (negativo para restar)."},
+                "unidades": {"type": "number", "exclusiveMinimum": 0, "description": "Nuevo total de unidades (alimentos por unidad: huevo, cucharada...)."},
+                "sumar_unidades": {"type": "number", "description": "Unidades que se suman a lo apuntado (negativo para restar)."},
+                "multiplicar": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplica la cantidad (p. ej. 2 = el doble, 0.5 = la mitad); para lo apuntado sin gramos ni unidades."},
+                "comida": {"type": "string", "description": "Comida del día a la que se mueve (Desayuno, Comida, Cena...)."},
+            },
+            "required": ["registro_id"],
+        },
+        "anotaciones": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
     },
     "ver_platos": {
         "funcion": ver_platos,

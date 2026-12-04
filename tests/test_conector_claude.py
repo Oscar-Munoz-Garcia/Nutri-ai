@@ -106,7 +106,7 @@ def test_flujo_oauth_completo_y_herramientas_del_diario():
 
     nombres = {h["name"] for h in _rpc(acceso, "tools/list")["result"]["tools"]}
     assert nombres == {"registrar_alimentos", "resumen_dia", "buscar_alimento", "eliminar_registro", "guardar_en_despensa",
-                       "ver_platos", "crear_plato", "editar_plato", "eliminar_plato"}
+                       "editar_registro", "ver_platos", "crear_plato", "editar_plato", "eliminar_plato"}
 
     # "200 g de arroz blanco cocido y 150 g de pechuga a la plancha en la comida"
     r = _herramienta(acceso, "registrar_alimentos", {"comida": "comida", "fecha": "2026-11-30", "alimentos": [
