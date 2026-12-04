@@ -479,7 +479,12 @@
             <div class="bg-panel p-5 rounded-2xl border border-panelBorder space-y-3">
                 <div class="flex justify-between items-center pb-2 border-b border-panelBorder">
                     <h3 class="font-display font-semibold text-sm text-zinc-200 uppercase tracking-wider">Historial del Día</h3>
-                    <button onclick="cargarResumenDiario()" class="font-mono text-[10px] text-matcha"><i data-ico="actualizar"></i> Actualizar</button>
+                    <span class="flex items-center gap-3">
+                        <button onclick="cargarResumenDiario()" class="font-mono text-[10px] text-matcha"><i data-ico="actualizar"></i> Actualizar</button>
+                        <!-- Engranaje: cambiar las comidas solo de este día (comidas.js) -->
+                        <button id="btnComidasDia" onclick="abrirComidasDia()" title="Editar las comidas de este día" aria-label="Editar las comidas de este día"
+                            class="w-7 h-7 flex items-center justify-center rounded-full border border-matcha/40 hover:border-matcha text-matcha text-sm transition"><i data-ico="engranaje"></i></button>
+                    </span>
                 </div>
                 <div id="registrosList" class="space-y-2">
                     <p class="font-mono text-[11px] text-center text-zinc-500 py-3">Sin consumos registrados este día.</p>

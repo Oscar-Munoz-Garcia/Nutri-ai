@@ -151,7 +151,11 @@
                 </button>
             </div>`;
 
-        cont.innerHTML = (registros.length ? "" : '<p class="font-mono text-[11px] text-center text-zinc-500 py-1">Sin consumos registrados este día.</p>') +
+        // Aviso cuando las comidas de este día no son las del plan (engranaje del Historial)
+        const editadas = plan && plan.comidas_editadas ? `
+            <button type="button" onclick="abrirComidasDia()" class="w-full text-left font-mono text-[10px] text-amberAccent flex items-center gap-1.5">
+                ${ico("engranaje")} <span>Comidas cambiadas solo este día</span></button>` : "";
+        cont.innerHTML = editadas + (registros.length ? "" : '<p class="font-mono text-[11px] text-center text-zinc-500 py-1">Sin consumos registrados este día.</p>') +
             grupos.map(g => {
                 const kcal = Math.round(g.items.reduce((s, r) => s + (r.calorias || 0), 0));
                 return `
@@ -167,6 +171,182 @@
                     ${g.items.map(item).join("")}
                 </div>`;
             }).join("");
+    }
+
+    // ---------- ENGRANAJE: COMIDAS DE ESTE DÍA ----------
+    // Cambia las comidas solo del día que se ve en el Diario (añadir, renombrar, quitar, ordenar); el plan no cambia.
+    // Una comida con alimentos no se puede quitar; si se renombra, sus alimentos pasan al nuevo nombre.
+    const MAX_COMIDAS = 8;
+    let editorDia = null;
+
+    async function abrirComidasDia() {
+        cerrarComidasDia();
+        const fecha = fechaDestino();
+        const res = await fetch(`${API_BASE}/diario/comidas?fecha=${encodeURIComponent(fecha)}`);
+        if (!res.ok) return;
+        const dia = await res.json();
+        editorDia = {
+            fecha, plan: dia.comidas_plan, editadas: dia.editadas, aviso: null,
+            filas: dia.comidas.map(c => ({ nombre: c, original: c, alimentos: dia.alimentos[c] || 0 }))
+        };
+        const esHoy = typeof window.esDiarioHoy === "function" ? window.esDiarioHoy() : true;
+        const fechaTexto = window.fechaConDia ? window.fechaConDia(fecha)
+            : new Date(`${fecha}T12:00:00`).toLocaleDateString(ingles() ? "en-GB" : "es-ES");
+
+        const ov = document.createElement("div");
+        ov.id = "cd-hoja";
+        ov.className = "nx-overlay";
+        ov.onclick = (e) => { if (e.target === ov) cerrarComidasDia(); };
+        ov.innerHTML = `
+            <div class="nx-sheet space-y-4">
+                <div class="flex justify-between items-start gap-3">
+                    <div>
+                        <h3 class="font-display font-semibold text-base">Comidas de este día</h3>
+                        <span class="text-[11px] ${esHoy ? "nx-muted" : "text-amberAccent font-semibold"}" translate="no">${ico("calendario")} ${esc(fechaTexto)}</span>
+                    </div>
+                    <button class="nx-muted text-lg" onclick="cerrarComidasDia()" aria-label="Cerrar">${ico("cerrar")}</button>
+                </div>
+                <p class="text-[11px] nx-muted leading-snug">Solo cambia este día: tu plan sigue igual. Puedes añadir una comida, cambiarle el nombre o quitar las que no tengan alimentos.</p>
+                <div id="cd-filas" class="space-y-2"></div>
+                <div id="cd-acciones" class="flex flex-wrap gap-2 items-center"></div>
+                <p id="cd-error" class="text-[11px] text-rose-400 text-center hidden"></p>
+                <button id="cd-guardar" class="nx-btn nx-btn-primary w-full !py-3" onclick="guardarComidasDia()">Guardar comidas del día</button>
+            </div>`;
+        document.body.appendChild(ov);
+        pintarComidasDia();
+    }
+
+    function cerrarComidasDia() {
+        document.getElementById("cd-hoja")?.remove();
+        editorDia = null;
+    }
+
+    function textoAlimentos(n) {
+        return n === 1 ? "1 alimento" : `${n} alimentos`;
+    }
+
+    function pintarComidasDia() {
+        if (!editorDia) return;
+        const filas = editorDia.filas;
+        const cont = document.getElementById("cd-filas");
+        cont.innerHTML = filas.map((f, i) => {
+            const renombrada = f.alimentos > 0 && f.original && !igual(f.nombre, f.original);
+            const bloqueada = editorDia.aviso === i;
+            return `
+            <div class="space-y-1">
+                <div class="flex items-center gap-1.5">
+                    <div class="flex flex-col shrink-0">
+                        <button type="button" class="nx-muted leading-none disabled:opacity-30" onclick="moverComidaDia(${i}, -1)" ${i === 0 ? "disabled" : ""} title="Subir" aria-label="Subir">${ico("arriba")}</button>
+                        <button type="button" class="nx-muted leading-none disabled:opacity-30" onclick="moverComidaDia(${i}, 1)" ${i === filas.length - 1 ? "disabled" : ""} title="Bajar" aria-label="Bajar">${ico("abajo")}</button>
+                    </div>
+                    <input type="text" class="nx-input flex-1" maxlength="30" value="${esc(f.nombre)}" placeholder="Nombre de la comida"
+                           oninput="renombrarComidaDia(${i}, this.value)">
+                    <span class="shrink-0 w-[4.75rem] text-right text-[10px] font-semibold text-matcha whitespace-nowrap">${f.alimentos ? textoAlimentos(f.alimentos) : ""}</span>
+                    <button type="button" onclick="quitarComidaDia(${i})" title="${f.alimentos ? "Tiene alimentos: no se puede quitar" : "Quitar comida"}" aria-label="Quitar comida"
+                        class="shrink-0 p-1.5 rounded transition ${f.alimentos ? "nx-muted opacity-40 cursor-not-allowed" : "nx-muted hover:text-rose-400"}">${ico("papelera")}</button>
+                </div>
+                ${renombrada ? `<p class="text-[10px] text-amberAccent leading-snug pl-6">${ico("aviso")} <span>Esta comida ya tiene alimentos registrados. Puedes cambiarle el nombre: se moverán con ella.</span></p>` : ""}
+                ${bloqueada ? `<p class="text-[10px] text-rose-400 leading-snug pl-6">${ico("aviso")} <span>No se puede quitar: ya tiene alimentos registrados. Muévelos a otra comida o bórralos antes.</span></p>` : ""}
+            </div>`;
+        }).join("");
+
+        const igualQuePlan = filas.length === editorDia.plan.length && filas.every((f, i) => f.nombre.trim() === editorDia.plan[i]);
+        document.getElementById("cd-acciones").innerHTML = `
+            <button type="button" class="nx-btn nx-btn-ghost" onclick="anadirComidaDia()" ${filas.length >= MAX_COMIDAS ? "disabled" : ""}>${ico("mas")} Añadir comida</button>
+            ${igualQuePlan ? "" : `<button type="button" class="nx-btn nx-btn-ghost" onclick="volverComidasPlan()">${ico("deshacer")} Volver a las del plan</button>`}
+            ${filas.length >= MAX_COMIDAS ? '<span class="text-[10px] nx-muted">Máximo 8 comidas al día.</span>' : ""}`;
+    }
+
+    function renombrarComidaDia(i, valor) {
+        const f = editorDia.filas[i];
+        const antes = f.alimentos > 0 && !igual(f.nombre, f.original);
+        f.nombre = valor;
+        // Repintar solo cuando aparece o desaparece el aviso, para no perder el foco al escribir
+        if (antes !== (f.alimentos > 0 && !igual(f.nombre, f.original))) {
+            pintarComidasDia();
+            const input = document.querySelectorAll("#cd-filas input")[i];
+            input?.focus();
+            input?.setSelectionRange(input.value.length, input.value.length);
+        }
+        ocultarErrorDia();
+    }
+
+    function anadirComidaDia() {
+        if (editorDia.filas.length >= MAX_COMIDAS) return;
+        editorDia.filas.push({ nombre: "", original: null, alimentos: 0 });
+        editorDia.aviso = null;
+        pintarComidasDia();
+        const inputs = document.querySelectorAll("#cd-filas input");
+        inputs[inputs.length - 1]?.focus();
+    }
+
+    function quitarComidaDia(i) {
+        if (editorDia.filas[i].alimentos > 0) {
+            editorDia.aviso = i;
+        } else {
+            editorDia.filas.splice(i, 1);
+            editorDia.aviso = null;
+        }
+        pintarComidasDia();
+    }
+
+    function moverComidaDia(i, paso) {
+        const j = i + paso;
+        const filas = editorDia.filas;
+        if (j < 0 || j >= filas.length) return;
+        [filas[i], filas[j]] = [filas[j], filas[i]];
+        editorDia.aviso = null;
+        pintarComidasDia();
+    }
+
+    // Las del plan; las comidas con alimentos que el plan no tiene se quedan (no se pueden quitar)
+    function volverComidasPlan() {
+        const actuales = editorDia.filas;
+        const filas = editorDia.plan.map(nombre => {
+            const previa = actuales.find(f => f.original && igual(f.original, nombre));
+            return { nombre, original: previa ? previa.original : null, alimentos: previa ? previa.alimentos : 0 };
+        });
+        for (const f of actuales) {
+            if (f.alimentos > 0 && !filas.some(n => n.original && igual(n.original, f.original))) {
+                filas.push({ ...f, nombre: f.original });
+            }
+        }
+        editorDia.filas = filas.slice(0, MAX_COMIDAS);
+        editorDia.aviso = null;
+        pintarComidasDia();
+    }
+
+    function mostrarErrorDia(texto) {
+        const el = document.getElementById("cd-error");
+        if (!el) return;
+        el.textContent = texto;
+        el.classList.remove("hidden");
+    }
+
+    function ocultarErrorDia() { document.getElementById("cd-error")?.classList.add("hidden"); }
+
+    async function guardarComidasDia() {
+        if (!editorDia) return;
+        const filas = editorDia.filas.map(f => ({ nombre: f.nombre.trim(), original: f.original }));
+        if (filas.some(f => !f.nombre)) return mostrarErrorDia("Ponle nombre a todas las comidas.");
+        if (new Set(filas.map(f => f.nombre.toLowerCase())).size !== filas.length) return mostrarErrorDia("Hay dos comidas con el mismo nombre.");
+        if (!filas.length) return mostrarErrorDia("El día necesita al menos una comida.");
+
+        const boton = document.getElementById("cd-guardar");
+        boton.disabled = true;
+        try {
+            const res = await fetch(`${API_BASE}/diario/comidas?fecha=${encodeURIComponent(editorDia.fecha)}`, {
+                method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comidas: filas })
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                return mostrarErrorDia(typeof err.detail === "string" ? err.detail : "No se han podido guardar las comidas.");
+            }
+            cerrarComidasDia();
+            if (typeof cargarResumenDiario === "function") cargarResumenDiario();
+        } finally {
+            if (boton.isConnected) boton.disabled = false;
+        }
     }
 
     // ---------- AÑADIR ALIMENTOS Y RECETAS ----------
@@ -1028,7 +1208,8 @@
     });
 
     Object.assign(window, {
-        pintarEditorComidas, leerComidas, cambiarNumeroComidas, pintarRegistrosPorComida, comidasDelDia, comidaSugerida,
+        pintarEditorComidas, leerComidas, abrirComidasDia, cerrarComidasDia, renombrarComidaDia, anadirComidaDia, quitarComidaDia,
+        moverComidaDia, volverComidasPlan, guardarComidasDia, cambiarNumeroComidas, pintarRegistrosPorComida, comidasDelDia, comidaSugerida,
         abrirAnadirAlimentos, cerrarAnadirAlimentos, buscarAlimentoDiario, elegirAlimentoDiario, cambiarVistaAnadir,
         alternarIngredientesPlato, cambiarIngredientePlato, quitarIngredientePlatoDia,
         anadirAlimentoPropio, cambiarGramosAlimento, cambiarCantidadReceta, cambiarPor100, cambiarNombreAlimento, cambiarComidaAlimento,
