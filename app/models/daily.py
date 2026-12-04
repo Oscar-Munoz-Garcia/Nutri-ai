@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import Dict, List, Optional
 
+from app.models.plan import NombreComida
 from app.models.recipe import IngredienteReceta
 
 
@@ -34,7 +35,9 @@ class PlanAplicado(BaseModel):
     id: int
     nombre: str
     es_principal: bool
-    comidas: List[str] = Field(default_factory=list, description="Comidas del día según el plan, en orden")
+    comidas: List[str] = Field(default_factory=list, description="Comidas del día en orden: las del plan o las editadas ese día")
+    comidas_plan: List[str] = Field(default_factory=list, description="Comidas que trae el plan, aunque el día se haya editado")
+    comidas_editadas: bool = Field(default=False, description="True si las comidas de este día se cambiaron desde el Diario")
 
 
 class ResumenDiario(BaseModel):
@@ -51,3 +54,21 @@ class ResumenDiario(BaseModel):
     carbohidratos_restantes: float
     grasas_restantes: float
     registros: List[RegistroConsumo]
+
+
+class ComidaDiaEntrada(BaseModel):
+    nombre: NombreComida = Field(..., description="Nombre de la comida ese día")
+    original: Optional[str] = Field(default=None, max_length=30,
+                                    description="Nombre que tenía antes (para renombrarla y mover sus alimentos); null = comida nueva")
+
+
+class ComidasDiaEntrada(BaseModel):
+    comidas: List[ComidaDiaEntrada] = Field(..., min_length=1, max_length=8, description="Comidas del día, en orden")
+
+
+class ComidasDia(BaseModel):
+    fecha: str
+    comidas: List[str] = Field(..., description="Comidas de ese día, en orden")
+    comidas_plan: List[str] = Field(..., description="Comidas del plan de ese día")
+    editadas: bool = Field(..., description="True si el día tiene comidas propias, distintas de las del plan")
+    alimentos: Dict[str, int] = Field(default_factory=dict, description="Alimentos apuntados en cada comida")

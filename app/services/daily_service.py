@@ -165,7 +165,9 @@ def obtener_resumen_diario(usuario_id: int, fecha: Optional[str] = None) -> Resu
         return ResumenDiario(
             fecha=fecha_target,
             plan=PlanAplicado(id=plan.id, nombre=plan.nombre, es_principal=bool(plan.es_principal),
-                              comidas=plan_service.comidas_de(plan)),
+                              comidas=plan_service.comidas_del_dia(db, usuario_id, fecha_target, plan),
+                              comidas_plan=plan_service.comidas_de(plan),
+                              comidas_editadas=plan_service.comidas_editadas(db, usuario_id, fecha_target) is not None),
             dia_libre=dia_libre_service.es_libre(db, usuario_id, fecha_target),
             calorias_totales=round(cal_tot, 1),
             proteinas_totales=round(prot_tot, 1),

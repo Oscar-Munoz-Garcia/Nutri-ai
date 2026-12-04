@@ -4,7 +4,7 @@ import json
 from datetime import date, timedelta
 from typing import Dict, List, Optional
 
-from app.db.models import PerfilDB, PlanFechaDB, PlanNutricionDB
+from app.db.models import ComidasFechaDB, PerfilDB, PlanFechaDB, PlanNutricionDB
 from app.db.session import SessionLocal
 from app.models.plan import AsignacionSemana, Plan, PlanDelDia, PlanEntrada, PlanesUsuario
 
@@ -44,6 +44,26 @@ def comidas_de(plan: Optional[PlanNutricionDB]) -> List[str]:
     except ValueError:
         comidas = None
     return [str(c) for c in comidas] if comidas else list(COMIDAS_POR_DEFECTO)
+
+
+def comidas_editadas(db, usuario_id: int, fecha: str) -> Optional[List[str]]:
+    """Comidas cambiadas a mano para esa fecha desde el Diario, o None si el día usa las de su plan."""
+    fila = db.query(ComidasFechaDB).filter(ComidasFechaDB.usuario_id == usuario_id, ComidasFechaDB.fecha == fecha).first()
+    if not fila:
+        return None
+    try:
+        comidas = json.loads(fila.comidas)
+    except ValueError:
+        return None
+    return [str(c) for c in comidas] if comidas else None
+
+
+def comidas_del_dia(db, usuario_id: int, fecha: str, plan: Optional[PlanNutricionDB] = None) -> List[str]:
+    """Comidas de una fecha: las editadas ese día si las hay; si no, las del plan que toca."""
+    editadas = comidas_editadas(db, usuario_id, fecha)
+    if editadas:
+        return editadas
+    return comidas_de(plan if plan is not None else plan_de_fecha(db, usuario_id, fecha, crear=True))
 
 
 def _poner_comidas(plan: PlanNutricionDB, comidas: Optional[List[str]]) -> None:

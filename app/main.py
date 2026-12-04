@@ -9,7 +9,8 @@ from typing import List, Optional
 from pathlib import Path
 
 from app.models.recipe import Receta, RecetaCrear
-from app.models.daily import ObjetivosMacros, RegistroConsumo, ResumenDiario
+from app.models.daily import ComidasDia, ComidasDiaEntrada, ObjetivosMacros, RegistroConsumo, ResumenDiario
+import app.services.comidas_dia_service as comidas_dia_service
 import app.services.recipe_service as recipe_service
 import app.services.daily_service as daily_service
 import app.services.pantry_service as pantry_service
@@ -122,6 +123,25 @@ def registrar_consumo(registro: RegistroConsumo, fecha: Optional[str] = None,
                       current_user: UsuarioDB = Depends(obtener_usuario_actual)):
     """Registra una comida en `fecha` (YYYY-MM-DD, por defecto hoy): sirve para apuntar lo de ayer o de hace años."""
     return daily_service.registrar_consumo(registro, current_user.id, fecha=_validar_fecha(fecha) if fecha else None)
+
+
+@app.get("/api/v1/diario/comidas", response_model=ComidasDia, tags=["Diario"])
+def obtener_comidas_dia(fecha: Optional[str] = None, current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Comidas de un día (por defecto hoy): las de su plan o las editadas ese día, con cuántos alimentos tiene cada una."""
+    return comidas_dia_service.obtener(current_user.id, _validar_fecha(fecha) if fecha else date.today().isoformat())
+
+
+@app.put("/api/v1/diario/comidas", response_model=ComidasDia, tags=["Diario"])
+def guardar_comidas_dia(datos: ComidasDiaEntrada, fecha: Optional[str] = None,
+                        current_user: UsuarioDB = Depends(obtener_usuario_actual)):
+    """Cambia las comidas solo de ese día (el plan no cambia): añadir, renombrar (con `original`) o quitar.
+    Quitar una comida con alimentos apuntados da 409; renombrarla mueve sus alimentos al nuevo nombre."""
+    try:
+        return comidas_dia_service.guardar(current_user.id, _validar_fecha(fecha) if fecha else date.today().isoformat(), datos)
+    except comidas_dia_service.ComidasNoValidas as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except comidas_dia_service.ComidaConAlimentos as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
 
 @app.get("/api/v1/diario/racha", tags=["Diario"])

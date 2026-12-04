@@ -18,6 +18,7 @@ class UsuarioDB(Base):
     planes = relationship("PlanNutricionDB", cascade="all, delete-orphan")
     planes_por_fecha = relationship("PlanFechaDB", cascade="all, delete-orphan")
     dias_libres = relationship("DiaLibreDB", cascade="all, delete-orphan")
+    comidas_por_fecha = relationship("ComidasFechaDB", cascade="all, delete-orphan")
 
 
 class PerfilDB(Base):
@@ -168,6 +169,18 @@ class PlanFechaDB(Base):
     usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False, index=True)
     fecha = Column(String, nullable=False)
     plan_id = Column(Integer, ForeignKey("planes_nutricion.id"), nullable=False)
+
+
+class ComidasFechaDB(Base):
+    """Comidas de un día concreto cambiadas desde el Diario (añadir, renombrar o quitar una solo ese día);
+    el plan no cambia. Sin fila, el día usa las comidas de su plan."""
+    __tablename__ = "comidas_por_fecha"
+    __table_args__ = (UniqueConstraint("usuario_id", "fecha", name="uq_comidas_fecha"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False, index=True)
+    fecha = Column(String, nullable=False)
+    comidas = Column(Text, nullable=False)  # JSON '["Desayuno", "Comida", "Merienda", "Cena"]'
 
 
 class DiaLibreDB(Base):

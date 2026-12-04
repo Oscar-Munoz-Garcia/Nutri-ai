@@ -17,7 +17,7 @@ VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 INFO_SERVIDOR = {"name": "nutriai", "title": "NutriAI Studio", "version": "1.0.0"}
 INSTRUCCIONES = (
     "NutriAI es el diario de comidas y macros del usuario. Cuando diga lo que ha comido, apúntalo con "
-    "registrar_alimentos (gramos o unidades de cada alimento y la comida del plan: Desayuno, Comida, Cena...). "
+    "registrar_alimentos (gramos o unidades de cada alimento y la comida del día: Desayuno, Comida, Cena...; las del día pueden diferir del plan si el usuario las editó). "
     "Los alimentos salen primero de su despensa (lo que ya ha comido otras veces, con sus macros por 100 g o "
     "por unidad, p. ej. 1 huevo), luego de sus recetas y de una base común: usa buscar_alimento si dudas. "
     "Los alimentos por unidad se apuntan con 'unidades' (2 huevos = unidades: 2). "
@@ -62,7 +62,7 @@ def _numero(item: dict, campo: str, minimo: float = 0.0, maximo: float = 100000.
 def _comidas_del_dia(usuario_id: int, fecha: str) -> List[str]:
     db = SessionLocal()
     try:
-        return plan_service.comidas_de(plan_service.plan_de_fecha(db, usuario_id, fecha, crear=True))
+        return plan_service.comidas_del_dia(db, usuario_id, fecha)
     finally:
         db.close()
 
@@ -75,7 +75,7 @@ def _comida_del_plan(nombre: Optional[str], comidas: List[str]) -> Optional[str]
         if _normalizar(c) == buscada:
             return c
     raise ErrorHerramienta(
-        f"'{nombre}' no es una comida del plan de ese día. Usa una de estas: {', '.join(comidas)}."
+        f"'{nombre}' no es una comida de ese día. Usa una de estas: {', '.join(comidas)}."
     )
 
 
@@ -385,7 +385,7 @@ HERRAMIENTAS = {
             "y los gramos (o las unidades si va por unidades, p. ej. 2 huevos): los macros salen de su despensa, "
             "de sus recetas (por raciones) o de la base de NutriAI. Si el alimento no está, pasa sus valores por "
             "100 g (con los gramos) o por unidad; si no estaba en su despensa, se guarda ahí para la próxima vez. "
-            "Si algo falla (alimento ambiguo, comida que no es del plan...) no se apunta nada y el error explica qué corregir."
+            "Si algo falla (alimento ambiguo, comida que no es de ese día...) no se apunta nada y el error explica qué corregir."
         ),
         "esquema": {
             "type": "object",
@@ -400,7 +400,7 @@ HERRAMIENTAS = {
                             "raciones": {"type": "number", "exclusiveMinimum": 0, "description": "Solo recetas: raciones comidas (por defecto 1)."},
                             "unidades": {"type": "number", "exclusiveMinimum": 0, "description": "Alimentos por unidad (huevo, cucharada, rebanada...): cuántas unidades."},
                             "unidad": {"type": "string", "description": "Con macros totales y 'unidades': nombre de la unidad (p. ej. 'galleta') para guardarlo por unidad en la despensa."},
-                            "comida": {"type": "string", "description": "Comida del plan para este alimento, si es distinta de la general."},
+                            "comida": {"type": "string", "description": "Comida del día para este alimento, si es distinta de la general."},
                             "calorias_100g": _NUM, "proteinas_100g": _NUM, "carbohidratos_100g": _NUM, "grasas_100g": _NUM,
                             "calorias": {**_NUM, "description": "Macros totales de lo comido (en lugar de buscarlo)."},
                             "proteinas": _NUM, "carbohidratos": _NUM, "grasas": _NUM,
@@ -408,7 +408,7 @@ HERRAMIENTAS = {
                         "required": ["nombre"],
                     },
                 },
-                "comida": {"type": "string", "description": "Comida del plan (Desayuno, Comida, Cena...). Las del día salen en resumen_dia."},
+                "comida": {"type": "string", "description": "Comida del día (Desayuno, Comida, Cena...). Las de cada día salen en resumen_dia (comidas_del_plan) y pueden estar editadas solo ese día."},
                 "fecha": _FECHA,
             },
             "required": ["alimentos"],
