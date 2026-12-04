@@ -88,8 +88,15 @@ La primera vez Claude te pedirá permiso para usar cada herramienta; puedes darl
 | `resumen_dia` | Lo que llevas ese día por comidas, tu objetivo según el plan del día y lo que te falta. |
 | `buscar_alimento` | Busca alimentos y recetas con sus valores por 100 g o por ración. |
 | `eliminar_registro` | Borra un alimento apuntado (para corregir errores). |
+| `guardar_en_despensa` | Guarda alimentos en tu despensa (por 100 g o por unidad) sin apuntar nada en el Diario. |
+| `ver_platos` | Tus platos con sus macros por ración y sus ingredientes. |
+| `crear_plato` | Guarda un plato nuevo en Platos: con sus ingredientes y cantidades (los macros se suman; lo que no estaba en tu despensa se guarda ahí) o con sus macros a mano (con tres valores calcula el cuarto). Si las cantidades son para varias raciones, lo guarda por ración. No apunta nada en el Diario. |
+| `editar_plato` | Cambia un plato: nombre, cantidad de un ingrediente, añadir o quitar ingredientes, la lista entera, macros, descripción o pasos. Lo ya apuntado en el Diario no cambia. |
+| `eliminar_plato` | Borra un plato (Claude te lo confirma antes). |
 
-Claude solo ve y cambia **tu** Diario: el acceso va unido a la cuenta con la que pulsas *Permitir*.
+Por ejemplo: «guárdame lo que hemos hecho como plato *Ñoquis con pollo y tomate*» o «en los ñoquis pon 150 g de pollo en vez de 200».
+
+Claude solo ve y cambia **tu** Diario y tus platos: el acceso va unido a la cuenta con la que pulsas *Permitir*.
 
 ## Cada vez que reinicies el túnel
 
