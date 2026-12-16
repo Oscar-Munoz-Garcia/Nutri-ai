@@ -9,9 +9,6 @@
 
     // ---------- TEXTOS FIJOS (español -> inglés) ----------
     const EN = {
-        // Título de la página
-        "NUTRI.AI Studio — Telemetría Nutricional": "NUTRI.AI Studio — Nutrition Telemetry",
-
         // Selector de idioma
         "Cambiar idioma": "Change language",
 
