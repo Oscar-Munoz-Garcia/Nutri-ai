@@ -19,6 +19,7 @@ class UsuarioDB(Base):
     planes_por_fecha = relationship("PlanFechaDB", cascade="all, delete-orphan")
     dias_libres = relationship("DiaLibreDB", cascade="all, delete-orphan")
     comidas_por_fecha = relationship("ComidasFechaDB", cascade="all, delete-orphan")
+    planes_congelados = relationship("PlanCongeladoDB", cascade="all, delete-orphan")
 
 
 class PerfilDB(Base):
@@ -192,6 +193,27 @@ class ComidasFechaDB(Base):
     usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False, index=True)
     fecha = Column(String, nullable=False)
     comidas = Column(Text, nullable=False)  # JSON '["Desayuno", "Comida", "Merienda", "Cena"]'
+
+
+class PlanCongeladoDB(Base):
+    """Plan con el que se vivió un día ya pasado, copiado tal cual estaba antes de editar los planes:
+    cambiar un plan (p. ej. el principal de 2000 a 1800 kcal) no cambia las metas de los días anteriores.
+    Sin fila, el día usa el plan que toca ahora."""
+    __tablename__ = "planes_congelados"
+    __table_args__ = (UniqueConstraint("usuario_id", "fecha", name="uq_plan_congelado"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False, index=True)
+    fecha = Column(String, nullable=False)
+    plan_id = Column(Integer, nullable=True)  # sin clave ajena: el plan puede borrarse y el día lo conserva
+    nombre = Column(String, nullable=False)
+    es_principal = Column(Integer, default=0)
+    calorias_objetivo = Column(Float)
+    proteinas_objetivo = Column(Float)
+    carbohidratos_objetivo = Column(Float)
+    grasas_objetivo = Column(Float)
+    comidas = Column(Text, nullable=True)
+    modo = Column(String, nullable=True)
 
 
 class DiaLibreDB(Base):
