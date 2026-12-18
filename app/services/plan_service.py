@@ -4,7 +4,8 @@ import json
 from datetime import date, timedelta
 from typing import Dict, List, Optional
 
-from app.db.models import ComidasFechaDB, PerfilDB, PlanFechaDB, PlanNutricionDB
+from app.db.models import (ComidasFechaDB, PerfilDB, PlanCongeladoDB, PlanFechaDB, PlanNutricionDB,
+                           RegistroConsumoDB)
 from app.db.session import SessionLocal
 from app.models.plan import AsignacionSemana, Plan, PlanDelDia, PlanEntrada, PlanesUsuario
 
@@ -119,8 +120,16 @@ def _plan_semanal(planes: List[PlanNutricionDB]) -> Dict[int, PlanNutricionDB]:
     return semana
 
 
-def planes_por_fecha(db, usuario_id: int, fechas: List[str], crear: bool = False) -> Dict[str, PlanNutricionDB]:
-    """Plan que se aplica en cada fecha: el cambiado a mano si lo hay, si no el del día de la semana."""
+def _desde_congelado(fila: PlanCongeladoDB) -> PlanNutricionDB:
+    """Copia suelta (no se guarda) del plan tal y como era ese día."""
+    plan = PlanNutricionDB(id=fila.plan_id, usuario_id=fila.usuario_id, nombre=fila.nombre, es_principal=fila.es_principal or 0,
+                           comidas=fila.comidas, modo=fila.modo)
+    _copiar_metas(fila, plan)
+    return plan
+
+
+def _planes_actuales(db, usuario_id: int, fechas: List[str], crear: bool) -> Dict[str, PlanNutricionDB]:
+    """Plan que toca hoy en cada fecha: el cambiado a mano si lo hay, si no el del día de la semana."""
     planes = _planes(db, usuario_id, crear)
     por_id = {p.id: p for p in planes}
     semana = _plan_semanal(planes)
@@ -132,13 +141,60 @@ def planes_por_fecha(db, usuario_id: int, fechas: List[str], crear: bool = False
     return {f: cambios.get(f) or semana[date.fromisoformat(f).weekday()] for f in fechas}
 
 
+def _congelados(db, usuario_id: int, fechas: List[str]) -> Dict[str, PlanCongeladoDB]:
+    if not fechas:
+        return {}
+    filas = db.query(PlanCongeladoDB).filter(
+        PlanCongeladoDB.usuario_id == usuario_id, PlanCongeladoDB.fecha.in_(fechas)).all()
+    return {f.fecha: f for f in filas}
+
+
+def planes_por_fecha(db, usuario_id: int, fechas: List[str], crear: bool = False) -> Dict[str, PlanNutricionDB]:
+    """Plan que se aplica en cada fecha. Un día pasado conserva el plan con el que se vivió aunque
+    después se haya editado (ver congelar_pasados); el resto, el cambiado a mano o el del día de la semana."""
+    congelados = _congelados(db, usuario_id, fechas)
+    actuales = _planes_actuales(db, usuario_id, fechas, crear)
+    return {f: _desde_congelado(congelados[f]) if f in congelados else actuales[f] for f in fechas}
+
+
 def plan_de_fecha(db, usuario_id: int, fecha: str, crear: bool = False) -> PlanNutricionDB:
     return planes_por_fecha(db, usuario_id, [fecha], crear)[fecha]
+
+
+def congelar_pasados(db, usuario_id: int) -> None:
+    """Antes de editar un plan o la semana tipo, los días ya pasados se quedan con el plan que tenían:
+    si el principal pasa de 2000 a 1800 kcal, ayer sigue siendo un día de 2000. Hoy y los días
+    siguientes sí cambian. Se guardan desde el primer día con comidas apuntadas hasta ayer."""
+    primero = db.query(RegistroConsumoDB.fecha).filter(
+        RegistroConsumoDB.usuario_id == usuario_id, RegistroConsumoDB.fecha.isnot(None)
+    ).order_by(RegistroConsumoDB.fecha).first()
+    if not primero:
+        return
+    try:
+        dia = date.fromisoformat(primero[0])
+    except ValueError:
+        return
+    ayer = date.today() - timedelta(days=1)
+    fechas = []
+    while dia <= ayer:
+        fechas.append(dia.isoformat())
+        dia += timedelta(days=1)
+    ya = {f for (f,) in db.query(PlanCongeladoDB.fecha).filter(PlanCongeladoDB.usuario_id == usuario_id).all()}
+    pendientes = [f for f in fechas if f not in ya]
+    if not pendientes:
+        return
+    for fecha, plan in _planes_actuales(db, usuario_id, pendientes, crear=True).items():
+        fila = PlanCongeladoDB(usuario_id=usuario_id, fecha=fecha, plan_id=plan.id, nombre=plan.nombre,
+                               es_principal=plan.es_principal or 0, comidas=plan.comidas, modo=plan.modo)
+        _copiar_metas(plan, fila)
+        db.add(fila)
+    db.flush()  # la sesión no hace autoflush: así una segunda llamada en la misma operación no los duplica
 
 
 def sincronizar_principal(db, perfil: PerfilDB, comidas: Optional[List[str]] = None) -> None:
     """Las metas del perfil son las del plan principal: al cambiar unas se cambian las otras.
     Las comidas del día solo se guardan en el plan (el perfil las lee de ahí)."""
+    congelar_pasados(db, perfil.usuario_id)
     principal = _planes(db, perfil.usuario_id, crear=True)[0]
     _copiar_metas(perfil, principal)
     principal.modo = perfil.modo_objetivo or "manual_macros"
@@ -162,6 +218,7 @@ def _calculo_plan(db, usuario_id: int, pasos: Optional[int]):
 def recalcular_automaticos(db, usuario_id: int, objetivos) -> None:
     """Los planes con la calculadora automática se recalculan cuando cambia el perfil (peso, pasos, objetivo...).
     Un plan con sus propios pasos (p. ej. los días de entreno andas menos) usa esos pasos."""
+    congelar_pasados(db, usuario_id)
     for plan in db.query(PlanNutricionDB).filter(PlanNutricionDB.usuario_id == usuario_id,
                                                  PlanNutricionDB.modo == "mifflin_st_jeor").all():
         if plan.pasos_diarios is None:
@@ -239,6 +296,7 @@ def actualizar_plan(plan_id: int, datos: PlanEntrada, usuario_id: int) -> Option
         plan = _plan_del_usuario(db, usuario_id, plan_id)
         if not plan:
             return None
+        congelar_pasados(db, usuario_id)
         plan.nombre = datos.nombre.strip()
         _aplicar_modo(db, usuario_id, datos, plan)
         _poner_comidas(plan, datos.comidas)
@@ -263,6 +321,7 @@ def eliminar_plan(plan_id: int, usuario_id: int) -> bool:
             return False
         if plan.es_principal:
             raise PlanNoValido("El plan principal no se puede borrar: son las metas de tu perfil.")
+        congelar_pasados(db, usuario_id)
         db.query(PlanFechaDB).filter(PlanFechaDB.usuario_id == usuario_id, PlanFechaDB.plan_id == plan_id).delete()
         db.delete(plan)
         db.commit()
@@ -278,6 +337,7 @@ def asignar_semana(datos: AsignacionSemana, usuario_id: int) -> PlanesUsuario:
         por_id = {p.id: p for p in planes}
         if any(pid not in por_id for pid in datos.semana):
             raise PlanNoValido("Plan no encontrado")
+        congelar_pasados(db, usuario_id)
         for plan in planes:
             plan.dias_semana = ",".join(str(d) for d, pid in enumerate(datos.semana) if pid == plan.id)
         db.commit()
@@ -315,6 +375,8 @@ def cambiar_plan_fecha(usuario_id: int, fecha: str, plan_id: Optional[int]) -> P
         if plan_id is not None and plan_id not in {p.id for p in planes}:
             raise PlanNoValido("Plan no encontrado")
 
+        # Cambiarlo a mano en un día pasado le pone el plan elegido tal y como es ahora
+        db.query(PlanCongeladoDB).filter(PlanCongeladoDB.usuario_id == usuario_id, PlanCongeladoDB.fecha == fecha).delete()
         cambio = db.query(PlanFechaDB).filter(PlanFechaDB.usuario_id == usuario_id, PlanFechaDB.fecha == fecha).first()
         if plan_id is None or plan_id == semanal.id:
             if cambio:
